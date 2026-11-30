@@ -4,9 +4,11 @@ import os
 import wave
 import numpy as np
 import streamlit as st
+from PIL import Image
+from styles import build_card_html
 from booth_cache import (
     get_confirmed_cache, get_booth_state, lock_spot_on_profile,
-    find_spot_on_match, set_live_booth_frame, get_live_booth_pil, render_live_exhibition_feed
+    find_spot_on_match, set_latest_capture, get_live_booth_pil, render_live_exhibition_feed
 )
 
 @st.cache_resource
@@ -17,22 +19,27 @@ def get_scan_gallery():
 def get_feedback_list():
     return []
 
-def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated"):
+def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated", voice_tag="VISUAL SCAN"):
     gallery = get_scan_gallery()
     thumb_b64 = ""
     if photo_img is not None:
         t = photo_img.copy()
-        t.thumbnail((140, 140))
+        t.thumbnail((240, 240))
         buf = io.BytesIO()
-        t.convert("RGB").save(buf, format="JPEG", quality=75)
+        t.convert("RGB").save(buf, format="JPEG", quality=80)
         thumb_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-    entry = {"id": vid, "vibe": p.initial_vibe, "age": p.age_range, "study": p.study_stat, "health": p.health_score, "accuracy": accuracy, "thumb": thumb_b64}
+    entry = {
+        "id": vid, "vibe": p.initial_vibe, "age": p.age_range,
+        "study": p.study_stat, "health": p.health_score,
+        "accuracy": accuracy, "thumb": thumb_b64,
+        "profile": p, "voice": voice_tag
+    }
     for i, item in enumerate(gallery):
         if item["id"] == vid:
             gallery[i] = entry
             return
     gallery.insert(0, entry)
-    if len(gallery) > 20:
+    if len(gallery) > 25:
         gallery.pop()
 
 def render_survey_tab():
@@ -54,7 +61,7 @@ def render_survey_tab():
             vibe = st.radio("7. AI Twin Tone:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
         if st.form_submit_button("Save Calibration & Train AI Twin", type="primary", use_container_width=True):
             st.session_state.survey_data = {"accuracy": acc, "role": role, "topic": topic, "sleep_hours": f"{sleep_hrs} hrs", "work_style": work_style, "goal_2026": goal.strip() or "Level up", "vibe": vibe}
-            save_scan_to_gallery(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc)
+            save_scan_to_gallery(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc, voice_tag=st.session_state.voice_summary)
             if acc == "Spot on!":
                 lock_spot_on_profile(st.session_state.visitor_photo, p, st.session_state.visitor_id)
             st.session_state.messages = [{"role": "assistant", "content": f"Calibrated! You're a {role} into {topic} running on {sleep_hrs}h of sleep—switch back to Tab 1 to chat with me!"}]
@@ -63,9 +70,23 @@ def render_survey_tab():
 
 def render_gallery_tab():
     gallery, feedbacks = get_scan_gallery(), get_feedback_list()
+
+    # FULL PROFILE CARD VIEWER WHEN A VISITOR CLICKS A PREVIOUS SCAN
+    selected_vid = st.session_state.get("selected_gallery_id")
+    if selected_vid:
+        match = next((x for x in gallery if x["id"] == selected_vid), None)
+        if match and "profile" in match:
+            st.markdown(f"### Inspecting Visitor Pass: `{match['id']}`")
+            saved_pil = Image.open(io.BytesIO(base64.b64decode(match["thumb"]))) if match["thumb"] else None
+            st.markdown(build_card_html(match["profile"], match["id"], match.get("voice", "VISUAL SCAN"), saved_pil), unsafe_allow_html=True)
+            if st.button("Close Full Pass View", type="primary"):
+                st.session_state["selected_gallery_id"] = None
+                st.rerun()
+            st.divider()
+
     col_wall, col_fb = st.columns([1.4, 1], gap="large")
     with col_wall:
-        st.subheader("Recent Visitor Scans")
+        st.subheader("Recent Visitor Scans (Click to View Full Card)")
         if not gallery:
             st.info("No scans yet! Run a scan in the first tab to see it here.")
         else:
@@ -76,8 +97,11 @@ def render_gallery_tab():
                         if item["thumb"]:
                             st.image(f"data:image/jpeg;base64,{item['thumb']}", width=95)
                         st.markdown(f"**{item['vibe']}** (`{item['id']}`)")
-                        st.caption(f"Age: {item['age']} | Vitality: {item['health']}%")
-                        st.write(f"Verdict: **{item['accuracy']}**")
+                        st.caption(f"Age: {item['age']} | Vitality: {item['health']}% | {item['accuracy']}")
+                        if st.button("View Profile Card", key=f"view_{item['id']}_{idx}", use_container_width=True):
+                            st.session_state["selected_gallery_id"] = item["id"]
+                            st.rerun()
+
     with col_fb:
         with st.container(border=True):
             st.subheader("Rate Persona AI (For Shubham)")
