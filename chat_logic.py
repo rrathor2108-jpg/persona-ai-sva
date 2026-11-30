@@ -21,27 +21,32 @@ def get_reply(user_text, p, survey, instant_chat, groq_key, api_key, messages):
     sys_inst = f"You are Persona AI, a witty AI Twin created by Shubham Joshi at Shri Vaishnav Academy, Indore. Initial scan: '{p.initial_vibe}', {p.health_score}% vitality. Survey: {survey}. Reply in MAX 2 short sentences."
 
     if groq_key.strip():
-        from groq import Groq
-        g = Groq(api_key=groq_key.strip(), timeout=10.0)
-        for g_model in ["llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3-32b"]:
-            try:
-                res = g.chat.completions.create(
-                    model=g_model,
-                    messages=[{"role": "system", "content": sys_inst}] + messages,
-                    max_tokens=90,
-                    temperature=0.8,
-                )
-                return next(iter(res.choices)).message.content
+        try:
+            from groq import Groq
+            g = Groq(api_key=groq_key.strip(), timeout=10.0)
+            active_groq = [
+                m.id for m in g.models.list().data
+                if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])
+            ]
+            active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
+            chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
 
-            except Exception:
-                continue
+            res = g.chat.completions.create(
+                model=chosen_groq,
+                messages=[{"role": "system", "content": sys_inst}] + messages,
+                max_tokens=90,
+                temperature=0.8,
+            )
+            return next(iter(res.choices)).message.content
+        except Exception:
+            pass
 
     if api_key.strip():
         try:
             c = genai.Client(api_key=api_key.strip())
             hist = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part.from_text(text=m["content"])]) for m in messages]
             res = c.models.generate_content(
-                model="gemini-3.8-flash-lite",
+                model="gemini-2.5-flash",
                 contents=hist,
                 config=types.GenerateContentConfig(system_instruction=sys_inst, temperature=0.8),
             )
