@@ -29,13 +29,14 @@ def _extract_photo_telemetry(img):
 
 def run_vision_scan(gemini_key, small_img, prompt, groq_key):
     start_t = time.time()
+    full_errors = []
     detailed_prompt = (
         prompt
-        + " Carefully inspect the person's real facial features, eye contact, glasses, smile or tiredness, posture, and attire to generate a personalized first-impression profile. "
+        + " Carefully inspect the person's real facial features, eye contact, glasses, smile or tiredness, posture, and attire in the photo to generate a personalized first-impression profile. "
         + 'Return ONLY valid JSON with exact keys: {"age_range":"16-18","gender":"Male","study_stat":88,"discipline_stat":85,"health_score":90,"health_tip":"...","facial_notes":"...","initial_vibe":"..."}'
     )
 
-    # 1. GEMINI VISION FIRST (Tries available Flash models)
+    # 1. GEMINI VISION FIRST
     if gemini_key.strip():
         try:
             client = genai.Client(
@@ -64,12 +65,13 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
                         )
                     )
                     return VisitorProfile.model_validate_json(res.text)
-                except Exception:
+                except Exception as e:
+                    full_errors.append(f"Gemini ({m_name}): {str(e)}")
                     continue
-        except Exception:
-            pass
+        except Exception as e:
+            full_errors.append(f"Gemini Client: {str(e)}")
 
-    # 2. GROQ BIOMETRIC TELEMETRY AI (Runs in ~0.5s if Gemini hits 429 quota!)
+    # 2. GROQ BIOMETRIC TELEMETRY AI (Runs in ~0.5s if Gemini fails)
     remaining = 28.5 - (time.time() - start_t)
     if groq_key.strip() and remaining > 2.0:
         try:
@@ -91,6 +93,10 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
             data = json.loads(first_choice.message.content)
             return VisitorProfile(**data)
         except Exception as e:
-            st.toast(f"Groq backup note: {str(e)[:60]}")
+            full_errors.append(f"Groq: {str(e)}")
+
+    # Show complete uncut error message only if BOTH Gemini and Groq failed
+    if full_errors:
+        st.error("FULL AI ERROR LOG:\n\n" + "\n\n".join(full_errors))
 
     return VisitorProfile()
