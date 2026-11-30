@@ -33,6 +33,7 @@ for k, v in defaults.items():
 
 def reset_visitor():
     st.session_state.step = "scan"
+    st.session_state.pop("admin_captured_pil", None)
     st.session_state.profile = None
     st.session_state.visitor_photo = None
     st.session_state.voice_summary = "BALANCED"
@@ -110,7 +111,7 @@ with tab_scan:
         with col2:
             audio_buffer = render_voice_widget()
             if st.button("Analyze & Generate Pass", type="primary", use_container_width=True):
-                raw_img = get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None)
+                raw_img = st.session_state.get("admin_captured_pil") if img_buffer == "ADMIN_CAPTURED_PIL" else (get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None))
                 if raw_img is None and not mock_scan:
                     st.warning("Please take/upload a photo first!")
                 else:
