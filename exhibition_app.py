@@ -4,11 +4,14 @@ import streamlit.components.v1 as components
 from PIL import Image
 from styles import CSS_STYLES, get_front_banner_html, build_card_html
 from vision_scan import VisitorProfile, run_vision_scan
+from booth_cache import (
+    get_confirmed_cache, get_booth_state, set_latest_capture,
+    get_live_booth_pil, render_live_exhibition_feed,
+    find_spot_on_match, render_admin_booth_cam, render_voice_widget
+)
 from gallery import (
     get_scan_gallery, save_scan_to_gallery, render_survey_tab,
-    render_gallery_tab, analyze_voice, get_booth_state,
-    set_live_booth_frame, get_live_booth_pil, render_live_exhibition_feed,
-    render_chat_panel, find_spot_on_match, get_confirmed_cache
+    render_gallery_tab, analyze_voice, render_chat_panel
 )
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
@@ -29,14 +32,11 @@ for k, v in {
         st.session_state[k] = v
 
 def reset_visitor():
-    st.session_state.step = "scan"
-    st.session_state.profile = None
-    st.session_state.visitor_photo = None
-    st.session_state.voice_summary = "BALANCED"
-    st.session_state.visitor_id = f"SVA-{random.randint(1000, 9999)}"
-    st.session_state.messages = []
-    st.session_state.survey_data = {}
-    st.session_state.last_spoken = ""
+    st.session_state.update({
+        "step": "scan", "profile": None, "visitor_photo": None,
+        "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}",
+        "messages": [], "survey_data": {}, "last_spoken": ""
+    })
 
 def speak_tts(text):
     if not text or text == st.session_state.last_spoken:
@@ -93,35 +93,25 @@ with tab_scan:
         with col1:
             if is_admin:
                 cam_mode = st.radio("Select Image Source (Admin Booth):", ["Live Camera Feed", "Local Photo Upload"], horizontal=True)
-                if cam_mode == "Live Camera Feed":
-                    img_buffer = st.camera_input("Align face & press SPACEBAR (Updates Live Exhibition Feed)")
-                    if img_buffer:
-                        set_live_booth_frame(Image.open(img_buffer))
-                else:
-                    img_buffer = st.file_uploader("Upload a portrait photo", type=["jpg", "jpeg", "png", "webp"])
-                    if img_buffer:
-                        st.image(img_buffer, width=320)
+                img_buffer = render_admin_booth_cam(booth) if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a portrait photo", type=["jpg", "jpeg", "png", "webp"])
+                if cam_mode != "Live Camera Feed" and img_buffer:
+                    st.image(img_buffer, width=320)
             elif booth["broadcast_live"]:
                 render_live_exhibition_feed()
                 img_buffer = "LIVE_BOOTH_FEED"
             else:
                 cam_mode = st.radio("Select Image Source:", ["Live Camera Feed", "Local Photo Upload"], horizontal=True)
-                if cam_mode == "Live Camera Feed":
-                    img_buffer = st.camera_input("Align your face and press SPACEBAR (or click Take Photo)")
-                else:
-                    img_buffer = st.file_uploader("Upload a selfie or portrait photo", type=["jpg", "jpeg", "png", "webp"])
-                    if img_buffer:
-                        st.image(img_buffer, width=320, caption="Uploaded Photo Ready")
+                img_buffer = st.camera_input("Align your face and press SPACEBAR") if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a selfie", type=["jpg", "jpeg", "png", "webp"])
+                if cam_mode != "Live Camera Feed" and img_buffer:
+                    st.image(img_buffer, width=320)
         with col2:
-            st.markdown("**Optional Voice Check (2 sec)**")
-            audio_buffer = st.audio_input("Say 'Hello!'")
-            components.html('<button id="recBtn" type="button" style="width:100%;padding:10px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">🎙️ Record / Stop Voice (or Press R)</button><script>const d=window.parent.document;function t(){const b=d.querySelector(\'[data-testid="stAudioInput"]\');if(!b)return;const bs=Array.from(b.querySelectorAll("button")).filter(x=>!x.disabled);if(!bs.length)return;const g=bs.find(x=>/record|stop|start/i.test(x.getAttribute("aria-label")||x.innerText))||bs[bs.length-1];g.click();}document.getElementById("recBtn").onclick=t;if(!d.rK){d.rK=1;d.addEventListener("keydown",e=>{if(e.code==="KeyR"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){e.preventDefault();t();}});}</script>', height=46)
-            st.info("Press **Spacebar** for photo & **R** anytime to start/stop or re-record voice.")
+            audio_buffer = render_voice_widget()
             if st.button("Analyze & Generate Pass", type="primary", use_container_width=True):
                 raw_img = get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None)
                 if raw_img is None and not mock_scan:
                     st.warning("Please take/upload a photo first!")
                 else:
+                    set_latest_capture(raw_img)
                     small_img = raw_img.copy() if raw_img else None
                     if small_img:
                         small_img.thumbnail((320, 320))
@@ -141,7 +131,7 @@ with tab_scan:
                                 st.stop()
                             prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: age_range, gender, study_stat (70-98), discipline_stat (70-98), health_score (75-98), 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
                             st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key)
-                    save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img)
+                    save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img, voice_tag=tag)
                     st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to personalize me, or ask me anything right now!"}]
                     st.session_state.step = "chat"
                     st.rerun()
