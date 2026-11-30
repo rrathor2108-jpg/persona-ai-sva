@@ -2,7 +2,6 @@ import io
 import json
 import time
 import numpy as np
-import streamlit as st
 from google import genai
 from google.genai import types
 from pydantic import BaseModel
@@ -21,7 +20,8 @@ def _extract_photo_telemetry(img):
     arr = np.asarray(img.convert("RGB"), dtype=np.float32)
     brightness = float(np.mean(arr))
     contrast = float(np.std(arr))
-    r_mean, g_mean, b_mean = float(np.mean(arr[:, :, 0])), float(np.mean(arr[:, :, 1])), float(np.mean(arr[:, :, 2]))
+    r_mean = float(np.mean(arr[:, :, 0]))
+    b_mean = float(np.mean(arr[:, :, 2]))
     warmth = "Warm/Energetic" if r_mean > b_mean + 8 else ("Cool/Calm" if b_mean > r_mean + 8 else "Balanced")
     lighting = "Bright & Clear" if brightness > 135 else ("Moody/Low-Light" if brightness < 85 else "Natural Studio")
     sharpness = "High Focus" if contrast > 55 else "Soft Focus"
@@ -29,15 +29,12 @@ def _extract_photo_telemetry(img):
 
 def run_vision_scan(gemini_key, small_img, prompt, groq_key):
     start_t = time.time()
-    st.session_state["last_ai_error"] = ""
-    full_errors = []
     detailed_prompt = (
         prompt
         + " Carefully inspect the person's real facial features, eye contact, glasses, smile or tiredness, posture, and attire in the photo to generate a personalized first-impression profile. "
         + 'Return ONLY valid JSON with exact keys: {"age_range":"16-18","gender":"Male","study_stat":88,"discipline_stat":85,"health_score":90,"health_tip":"...","facial_notes":"...","initial_vibe":"..."}'
     )
 
-    # 1. GEMINI VISION FIRST
     if gemini_key.strip():
         try:
             client = genai.Client(
@@ -66,13 +63,11 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
                         )
                     )
                     return VisitorProfile.model_validate_json(res.text)
-                except Exception as e:
-                    full_errors.append(f"Gemini ({m_name}): {str(e)}")
+                except Exception:
                     continue
-        except Exception as e:
-            full_errors.append(f"Gemini Client: {str(e)}")
+        except Exception:
+            pass
 
-    # 2. GROQ BIOMETRIC TELEMETRY AI (Runs in ~0.5s if Gemini fails)
     remaining = 28.5 - (time.time() - start_t)
     if groq_key.strip() and remaining > 2.0:
         try:
@@ -93,10 +88,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
             first_choice = next(iter(gr.choices))
             data = json.loads(first_choice.message.content)
             return VisitorProfile(**data)
-        except Exception as e:
-            full_errors.append(f"Groq: {str(e)}")
-
-    if full_errors:
-        st.session_state["last_ai_error"] = "\n\n".join(full_errors)
+        except Exception:
+            pass
 
     return VisitorProfile()
