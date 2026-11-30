@@ -1,9 +1,12 @@
 import base64
 import io
 import os
+import time
 import wave
 import numpy as np
 import streamlit as st
+from PIL import Image
+from styles import _get_logo
 
 @st.cache_resource
 def get_scan_gallery():
@@ -12,6 +15,56 @@ def get_scan_gallery():
 @st.cache_resource
 def get_feedback_list():
     return []
+
+@st.cache_resource
+def get_booth_state():
+    return {
+        "maintenance": False,
+        "broadcast_live": False,
+        "live_frame_b64": "",
+        "updated_at": ""
+    }
+
+def set_live_booth_frame(pil_img):
+    if pil_img is None:
+        return
+    t = pil_img.copy()
+    t.thumbnail((640, 480))
+    buf = io.BytesIO()
+    t.convert("RGB").save(buf, format="JPEG", quality=80)
+    state = get_booth_state()
+    state["live_frame_b64"] = base64.b64encode(buf.getvalue()).decode("utf-8")
+    state["updated_at"] = time.strftime("%I:%M:%S %p")
+
+def get_live_booth_pil():
+    b64 = get_booth_state().get("live_frame_b64", "")
+    if not b64:
+        return None
+    return Image.open(io.BytesIO(base64.b64decode(b64)))
+
+def render_live_exhibition_feed():
+    state = get_booth_state()
+    logo_html = _get_logo(48)
+    st.markdown(f"""
+    <div style="display:flex;align-items:center;justify-content:space-between;background:#111827;color:#ffffff;padding:12px 16px;border-radius:10px;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;gap:12px;">
+            {logo_html}
+            <div>
+                <div style="font-weight:900;font-size:15px;letter-spacing:0.8px;">🔴 LIVE FEED OF EXHIBITION</div>
+                <div style="font-size:11px;color:#d1d5db;font-family:monospace;">SHRI VAISHNAV ACADEMY, INDORE &bull; BOOTH CAM</div>
+            </div>
+        </div>
+        <span style="background:#dc2626;color:#fff;font-size:11px;font-weight:800;padding:4px 8px;border-radius:4px;">LIVE</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    if state["live_frame_b64"]:
+        st.image(f"data:image/jpeg;base64,{state['live_frame_b64']}", use_container_width=True, caption=f"Booth Camera Feed (Updated {state['updated_at']})")
+    else:
+        st.info("Waiting for Shubham's booth camera to capture the first live frame...")
+
+    if st.button("Refresh Live Feed", use_container_width=True):
+        st.rerun()
 
 def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated"):
     gallery = get_scan_gallery()
@@ -47,12 +100,12 @@ def render_survey_tab():
     with st.form("deep_calibration_form"):
         c1, c2 = st.columns(2, gap="large")
         with c1:
-            acc = st.radio("1. How accurate was the AI's first impression?", ["Spot on!", "Close, missed a few details", "Way off!"], horizontal=False)
+            acc = st.radio("1. How accurate was the AI's first impression?", ["Spot on!", "Close, missed a few details", "Way off!"])
             role = st.selectbox("2. Who are you visiting as today?", ["Student (Shri Vaishnav Academy)", "Parent / Guardian", "Teacher / Judge", "Guest Visitor"])
             topic = st.selectbox("3. What excites you most?", ["AI, Coding & Future Tech", "Sports, Fitness & Athletics", "Business, Startups & Finance", "Arts, Music & Cinema", "Science & Space"])
         with c2:
             sleep_hrs = st.slider("4. How many hours did you sleep last night?", 3, 12, 7)
-            work_style = st.radio("5. Your real-world energy style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"], horizontal=False)
+            work_style = st.radio("5. Your real-world energy style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"])
             goal = st.text_input("6. One goal you want to crush in 2026:", placeholder="e.g., Crack JEE, build an app, get fit...")
             vibe = st.radio("7. AI Twin Personality:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
 
