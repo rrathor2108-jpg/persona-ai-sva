@@ -68,10 +68,9 @@ def render_survey_tab():
             st.session_state.step = "chat"
             st.success("Saved! " + ("Profile locked ('Spot on!') — future scans by you use 0 API quota!" if acc == "Spot on!" else "Switch to Tab 1 to chat!"))
 
-def render_gallery_tab():
+def render_gallery_tab(is_admin=False):
     gallery, feedbacks = get_scan_gallery(), get_feedback_list()
 
-    # FULL PROFILE CARD VIEWER WHEN A VISITOR CLICKS A PREVIOUS SCAN
     selected_vid = st.session_state.get("selected_gallery_id")
     if selected_vid:
         match = next((x for x in gallery if x["id"] == selected_vid), None)
@@ -98,9 +97,22 @@ def render_gallery_tab():
                             st.image(f"data:image/jpeg;base64,{item['thumb']}", width=95)
                         st.markdown(f"**{item['vibe']}** (`{item['id']}`)")
                         st.caption(f"Age: {item['age']} | Vitality: {item['health']}% | {item['accuracy']}")
-                        if st.button("View Profile Card", key=f"view_{item['id']}_{idx}", use_container_width=True):
-                            st.session_state["selected_gallery_id"] = item["id"]
-                            st.rerun()
+                        if is_admin:
+                            b1, b2 = st.columns([2, 1])
+                            if b1.button("View Card", key=f"view_{item['id']}_{idx}", use_container_width=True):
+                                st.session_state["selected_gallery_id"] = item["id"]
+                                st.rerun()
+                            if b2.button("🗑️", key=f"del_{item['id']}_{idx}", use_container_width=True):
+                                gallery.pop(idx)
+                                cache = get_confirmed_cache()
+                                cache[:] = [c for c in cache if c.get("vid") != item["id"]]
+                                if st.session_state.get("selected_gallery_id") == item["id"]:
+                                    st.session_state["selected_gallery_id"] = None
+                                st.rerun()
+                        else:
+                            if st.button("View Profile Card", key=f"view_{item['id']}_{idx}", use_container_width=True):
+                                st.session_state["selected_gallery_id"] = item["id"]
+                                st.rerun()
 
     with col_fb:
         with st.container(border=True):
