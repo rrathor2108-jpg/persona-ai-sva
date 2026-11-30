@@ -29,6 +29,7 @@ def _extract_photo_telemetry(img):
 
 def run_vision_scan(gemini_key, small_img, prompt, groq_key):
     start_t = time.time()
+    st.session_state["last_ai_error"] = ""
     full_errors = []
     detailed_prompt = (
         prompt
@@ -95,8 +96,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
         except Exception as e:
             full_errors.append(f"Groq: {str(e)}")
 
-    # Show complete uncut error message only if BOTH Gemini and Groq failed
     if full_errors:
-        st.error("FULL AI ERROR LOG:\n\n" + "\n\n".join(full_errors))
+        st.session_state["last_ai_error"] = "\n\n".join(full_errors)
 
     return VisitorProfile()
