@@ -7,7 +7,8 @@ from vision_scan import VisitorProfile, run_vision_scan
 from gallery import (
     get_scan_gallery, save_scan_to_gallery, render_survey_tab,
     render_gallery_tab, analyze_voice, get_booth_state,
-    set_live_booth_frame, get_live_booth_pil, render_live_exhibition_feed, render_chat_panel
+    set_live_booth_frame, get_live_booth_pil, render_live_exhibition_feed,
+    render_chat_panel, find_spot_on_match, get_confirmed_cache
 )
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
@@ -60,6 +61,7 @@ with st.sidebar:
         groq_key = st.text_input("Override Groq Key", value=SECRET_GROQ, type="password")
         if st.button("Clear Scans Wall", use_container_width=True):
             get_scan_gallery().clear()
+            get_confirmed_cache().clear()
             st.rerun()
     else:
         mock_scan, instant_chat, api_key, groq_key = False, False, SECRET_GEMINI, SECRET_GROQ
@@ -126,8 +128,12 @@ with tab_scan:
                     tag, v_detail = analyze_voice(audio_buffer.getvalue()) if audio_buffer else ("VISUAL SCAN", "Visual cues only.")
                     st.session_state.visitor_photo = raw_img
                     st.session_state.voice_summary = tag
+                    cached_match = find_spot_on_match(raw_img)
                     with st.spinner("Analyzing facial & vocal cues..."):
-                        if mock_scan:
+                        if cached_match:
+                            st.session_state.profile, st.session_state.visitor_id = cached_match
+                            st.toast("Verified 'Spot on!' profile loaded (0 API quota used)")
+                        elif mock_scan:
                             st.session_state.profile = VisitorProfile()
                         else:
                             if not api_key.strip() and not groq_key.strip():
