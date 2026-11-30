@@ -14,6 +14,7 @@ from gallery import (
     get_scan_gallery, save_scan_to_gallery, render_survey_tab,
     render_gallery_tab, analyze_voice, render_chat_panel
 )
+from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
@@ -21,6 +22,8 @@ st.markdown(CSS_STYLES, unsafe_allow_html=True)
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 SECRET_GROQ = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
 ADMIN_PIN = st.secrets.get("ADMIN_PIN", "2026") if hasattr(st, "secrets") else "2026"
+PUBLIC_URL = st.secrets.get("APP_URL", "https://streamlit.app") if hasattr(st, "secrets") else "https://streamlit.app"
+st.session_state["public_app_url"] = PUBLIC_URL
 booth = sync_booth_state(save=False)
 
 defaults = {
@@ -58,12 +61,10 @@ with st.sidebar:
     is_admin = (entered_pin == ADMIN_PIN)
     if is_admin:
         st.success("Admin Unlocked")
-        new_maint = st.toggle("Maintenance Mode (Pause Public)", value=booth["maintenance"])
-        new_bcast = st.toggle("Broadcast Booth Camera to Visitors", value=booth["broadcast_live"])
-        if new_maint != booth["maintenance"] or new_bcast != booth["broadcast_live"]:
-            booth["maintenance"] = new_maint
-            booth["broadcast_live"] = new_bcast
-            sync_booth_state(save=True)
+        booth["maintenance"] = st.toggle("Maintenance Mode (Pause Public)", value=booth["maintenance"])
+        booth["broadcast_live"] = st.toggle("Broadcast Booth Camera to Visitors", value=booth["broadcast_live"])
+        sync_booth_state(save=True)
+        st.session_state["public_app_url"] = st.text_input("App URL for Pass QR", value=st.session_state["public_app_url"])
         mock_scan = st.toggle("Demo Mode (No API Used)", value=False)
         instant_chat = st.toggle("Offline Instant Chat", value=False)
         api_key = st.text_input("Override Gemini Key", value=SECRET_GEMINI, type="password")
@@ -83,6 +84,10 @@ with top_r:
     if st.button("Reset for Next Visitor", type="primary", use_container_width=True):
         reset_visitor()
         st.rerun()
+
+# DIRECT PHONE LANDING WHEN VISITOR SCANS THEIR PASS QR CODE
+if handle_qr_pass_landing(get_scan_gallery()):
+    st.stop()
 
 if not is_admin:
     watch_public_status(booth["maintenance"], booth["broadcast_live"])
@@ -151,6 +156,8 @@ with tab_scan:
         left_col, right_col = st.columns([1.2, 1], gap="large")
         with left_col:
             st.markdown(build_card_html(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo), unsafe_allow_html=True)
+            st.write("")
+            render_pass_download_and_qr(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo)
         with right_col:
             render_chat_panel(p, tts_enabled, instant_chat, groq_key, api_key, speak_tts)
 
