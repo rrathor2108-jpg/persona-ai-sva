@@ -27,7 +27,7 @@ def build_pass_png(p, vid, voice_tag, photo_img):
     if photo_img is not None:
         ph = photo_img.convert("RGB").resize((175, 200))
         card.paste(ph, (24, 102))
-        draw.rectangle([22, 100, 201, 304], outline="#111827", width=3)
+        draw.rectangle([24, 102, 199, 302], outline="#111827", width=3)
 
     x0 = 224
     draw.text((x0, 102), f"PERSONA VIBE: {p.initial_vibe.upper()}", fill="#b45309")
@@ -107,16 +107,30 @@ def render_research_scoreboard(gallery):
     rated = [x for x in gallery if x.get("accuracy") != "Unrated"]
     spot_on = sum(1 for x in rated if x.get("accuracy") == "Spot on!")
     close = sum(1 for x in rated if "Close" in str(x.get("accuracy")))
-    acc_pct = f"{int(round(((spot_on + 0.5 * close) / len(rated)) * 100))}%" if rated else "Awaiting Survey"
-    top_vibe = next(iter(Counter(x["vibe"] for x in gallery).most_common(1)), ("—", 0))[0] if gallery else "—"
+    acc_pct = f"{int(round(((spot_on + 0.5 * close) / len(rated)) * 100))}%" if rated else "Pending Survey"
+    top_pair = next(iter(Counter(x["vibe"] for x in gallery).most_common(1)), ("None Yet", 0))
+    top_vibe = top_pair if isinstance(top_pair, str) else next(iter(top_pair), "None Yet")
     avg_vitality = f"{int(round(sum(x['health'] for x in gallery) / total))}%" if total else "—"
     sleeps = [x["sleep"] for x in gallery if x.get("sleep") is not None]
     sleep_txt = f"Avg Sleep: {round(sum(sleeps) / len(sleeps), 1)}h" if sleeps else "Calibrate in Tab 2"
 
-    with st.container(border=True):
-        st.markdown("**📊 LIVE MULTIMODAL AI BIAS & ACCURACY RESEARCH BOARD (SHRI VAISHNAV ACADEMY)**")
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Visitors Scanned", total, f"{len(rated)} calibrated")
-        m2.metric("AI First-Impression Score", acc_pct, f"{spot_on} Spot on!")
-        m3.metric("Top Stall Persona", top_vibe)
-        m4.metric("Avg Est. Vitality", avg_vitality, sleep_txt)
+    cards = [
+        ("VISITORS SCANNED", str(total), f"{len(rated)} calibrated"),
+        ("AI ACCURACY SCORE", acc_pct, f"{spot_on} Spot on!"),
+        ("TOP STALL PERSONA", str(top_vibe), "Most common vibe"),
+        ("AVG EST. VITALITY", avg_vitality, sleep_txt),
+    ]
+    cols_html = "".join(
+        f'<div style="flex:1;min-width:160px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">'
+        f'<div style="font-size:10px;font-weight:800;color:#64748b;letter-spacing:0.6px;">{lbl}</div>'
+        f'<div style="font-size:18px;font-weight:900;color:#0f172a;margin:4px 0;word-break:break-word;">{val}</div>'
+        f'<div style="font-size:11px;font-weight:600;color:#16a34a;">{sub}</div>'
+        f'</div>'
+        for lbl, val, sub in cards
+    )
+    st.markdown(
+        f'<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#ffffff;margin-bottom:12px;">'
+        f'<div style="font-size:12px;font-weight:900;color:#111827;margin-bottom:8px;">📊 LIVE MULTIMODAL AI BIAS & ACCURACY RESEARCH BOARD (SHRI VAISHNAV ACADEMY)</div>'
+        f'<div style="display:flex;flex-wrap:wrap;gap:10px;">{cols_html}</div></div>',
+        unsafe_allow_html=True,
+    )
