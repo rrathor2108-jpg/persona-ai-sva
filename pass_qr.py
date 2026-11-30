@@ -1,5 +1,7 @@
+import base64
 import io
 import os
+from collections import Counter
 import streamlit as st
 from PIL import Image, ImageDraw
 from styles import build_card_html
@@ -9,7 +11,6 @@ def build_pass_png(p, vid, voice_tag, photo_img):
     card = Image.new("RGB", (w, h), "#ffffff")
     draw = ImageDraw.Draw(card)
 
-    # Top Navy Banner & Gold Accent
     draw.rectangle([0, 0, w, 74], fill="#111827")
     draw.rectangle([0, 74, w, 79], fill="#eab308")
 
@@ -23,13 +24,11 @@ def build_pass_png(p, vid, voice_tag, photo_img):
     draw.text((80, 36), "AI & MULTIMODAL EXHIBITION PASS  |  BY SHUBHAM JOSHI", fill="#facc15")
     draw.text((w - 135, 26), f"ID: {vid}", fill="#ffffff")
 
-    # Visitor Photo
     if photo_img is not None:
         ph = photo_img.convert("RGB").resize((175, 200))
         card.paste(ph, (24, 102))
         draw.rectangle([22, 100, 201, 304], outline="#111827", width=3)
 
-    # Visitor Stats & Vibe
     x0 = 224
     draw.text((x0, 102), f"PERSONA VIBE: {p.initial_vibe.upper()}", fill="#b45309")
     draw.text((x0, 134), f"EST. AGE: {p.age_range}   |   VOICE: {voice_tag}", fill="#111827")
@@ -42,7 +41,6 @@ def build_pass_png(p, vid, voice_tag, photo_img):
     draw.text((x0, 264), f"TIP: {tip}", fill="#374151")
     draw.text((x0, 290), f"SCAN: {notes}", fill="#6b7280")
 
-    # Footer
     draw.line([(24, 345), (w - 24, 345)], fill="#e5e7eb", width=2)
     draw.text((24, 365), "VERIFIED BIOMETRIC AI PASS  •  SHRI VAISHNAV ACADEMY, INDORE", fill="#111827")
     draw.text((24, 390), "Generated live via Multimodal Vision + Vocal Telemetry", fill="#6b7280")
@@ -85,7 +83,6 @@ def handle_qr_pass_landing(gallery):
     match = next((x for x in gallery if x["id"] == qp_vid), None)
     st.subheader(f"Official Exhibition Pass — `{qp_vid}`")
     if match and "profile" in match:
-        import base64
         saved_pil = Image.open(io.BytesIO(base64.b64decode(match["thumb"]))) if match.get("thumb") else None
         st.markdown(build_card_html(match["profile"], match["id"], match.get("voice", "VISUAL SCAN"), saved_pil), unsafe_allow_html=True)
         png_bytes = build_pass_png(match["profile"], match["id"], match.get("voice", "VISUAL SCAN"), saved_pil)
@@ -99,17 +96,23 @@ def handle_qr_pass_landing(gallery):
         )
     else:
         st.warning(f"Pass `{qp_vid}` was not found (or the gallery was cleared). Scan at the booth to generate a new pass!")
-        def render_research_scoreboard(gallery):
-    from collections import Counter
+
+    if st.button("Open Full Persona AI Scanner", use_container_width=True):
+        st.query_params.clear()
+        st.rerun()
+    return True
+
+def render_research_scoreboard(gallery):
     total = len(gallery)
     rated = [x for x in gallery if x.get("accuracy") != "Unrated"]
     spot_on = sum(1 for x in rated if x.get("accuracy") == "Spot on!")
     close = sum(1 for x in rated if "Close" in str(x.get("accuracy")))
     acc_pct = f"{int(round(((spot_on + 0.5 * close) / len(rated)) * 100))}%" if rated else "Awaiting Survey"
-    top_vibe = Counter(x["vibe"] for x in gallery).most_common(1) if gallery else "—"
+    top_vibe = next(iter(Counter(x["vibe"] for x in gallery).most_common(1)), ("—", 0))[0] if gallery else "—"
     avg_vitality = f"{int(round(sum(x['health'] for x in gallery) / total))}%" if total else "—"
     sleeps = [x["sleep"] for x in gallery if x.get("sleep") is not None]
     sleep_txt = f"Avg Sleep: {round(sum(sleeps) / len(sleeps), 1)}h" if sleeps else "Calibrate in Tab 2"
+
     with st.container(border=True):
         st.markdown("**📊 LIVE MULTIMODAL AI BIAS & ACCURACY RESEARCH BOARD (SHRI VAISHNAV ACADEMY)**")
         m1, m2, m3, m4 = st.columns(4)
@@ -117,9 +120,3 @@ def handle_qr_pass_landing(gallery):
         m2.metric("AI First-Impression Score", acc_pct, f"{spot_on} Spot on!")
         m3.metric("Top Stall Persona", top_vibe)
         m4.metric("Avg Est. Vitality", avg_vitality, sleep_txt)
-
-
-    if st.button("Open Full Persona AI Scanner", use_container_width=True):
-        st.query_params.clear()
-        st.rerun()
-    return True
