@@ -1,12 +1,13 @@
 import base64
 import io
 import os
-import time
 import wave
 import numpy as np
 import streamlit as st
-from PIL import Image
-from styles import _get_logo
+from booth_cache import (
+    get_confirmed_cache, get_booth_state, lock_spot_on_profile,
+    find_spot_on_match, set_live_booth_frame, get_live_booth_pil, render_live_exhibition_feed
+)
 
 @st.cache_resource
 def get_scan_gallery():
@@ -15,36 +16,6 @@ def get_scan_gallery():
 @st.cache_resource
 def get_feedback_list():
     return []
-
-@st.cache_resource
-def get_booth_state():
-    return {"maintenance": False, "broadcast_live": False, "live_frame_b64": "", "updated_at": ""}
-
-def set_live_booth_frame(pil_img):
-    if pil_img is None:
-        return
-    t = pil_img.copy()
-    t.thumbnail((640, 480))
-    buf = io.BytesIO()
-    t.convert("RGB").save(buf, format="JPEG", quality=80)
-    state = get_booth_state()
-    state["live_frame_b64"] = base64.b64encode(buf.getvalue()).decode("utf-8")
-    state["updated_at"] = time.strftime("%I:%M:%S %p")
-
-def get_live_booth_pil():
-    b64 = get_booth_state().get("live_frame_b64", "")
-    return Image.open(io.BytesIO(base64.b64decode(b64))) if b64 else None
-
-def render_live_exhibition_feed():
-    state = get_booth_state()
-    logo_html = _get_logo(48)
-    st.markdown(f'<div style="display:flex;align-items:center;justify-content:space-between;background:#111827;color:#fff;padding:12px 16px;border-radius:10px;margin-bottom:10px;"><div style="display:flex;align-items:center;gap:12px;">{logo_html}<div><div style="font-weight:900;font-size:15px;">🔴 LIVE FEED OF EXHIBITION</div><div style="font-size:11px;color:#d1d5db;font-family:monospace;">SHRI VAISHNAV ACADEMY, INDORE &bull; BOOTH CAM</div></div></div><span style="background:#dc2626;color:#fff;font-size:11px;font-weight:800;padding:4px 8px;border-radius:4px;">LIVE</span></div>', unsafe_allow_html=True)
-    if state["live_frame_b64"]:
-        st.image(f"data:image/jpeg;base64,{state['live_frame_b64']}", use_container_width=True, caption=f"Booth Camera Feed (Updated {state['updated_at']})")
-    else:
-        st.info("Waiting for Shubham's booth camera to capture the first live frame...")
-    if st.button("Refresh Live Feed", use_container_width=True):
-        st.rerun()
 
 def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated"):
     gallery = get_scan_gallery()
@@ -84,9 +55,11 @@ def render_survey_tab():
         if st.form_submit_button("Save Calibration & Train AI Twin", type="primary", use_container_width=True):
             st.session_state.survey_data = {"accuracy": acc, "role": role, "topic": topic, "sleep_hours": f"{sleep_hrs} hrs", "work_style": work_style, "goal_2026": goal.strip() or "Level up", "vibe": vibe}
             save_scan_to_gallery(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc)
+            if acc == "Spot on!":
+                lock_spot_on_profile(st.session_state.visitor_photo, p, st.session_state.visitor_id)
             st.session_state.messages = [{"role": "assistant", "content": f"Calibrated! You're a {role} into {topic} running on {sleep_hrs}h of sleep—switch back to Tab 1 to chat with me!"}]
             st.session_state.step = "chat"
-            st.success("Saved! Switch to **1. AI Persona Scanner** to chat with your calibrated AI Twin.")
+            st.success("Saved! " + ("Profile locked ('Spot on!') — future scans by you use 0 API quota!" if acc == "Spot on!" else "Switch to Tab 1 to chat!"))
 
 def render_gallery_tab():
     gallery, feedbacks = get_scan_gallery(), get_feedback_list()
