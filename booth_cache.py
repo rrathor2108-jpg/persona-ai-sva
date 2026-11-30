@@ -135,64 +135,67 @@ def render_admin_booth_cam(booth):
         pil = Image.open(img_buffer)
         set_latest_capture(pil, is_official_scan=False)
 
-    if booth["broadcast_live"]:
-        components.html(
-            '''
-            <div style="display:flex;gap:8px;margin-bottom:8px;">
-                <button id="lockSnapBtn" type="button" style="flex:1;padding:9px;background:#dc2626;color:#fff;font-weight:800;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
-                    📸 Lock Visitor Photo (Spacebar)
-                </button>
-                <button id="resumeLiveBtn" type="button" style="flex:1;padding:9px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
-                    🎥 Resume 1s Live Stream
-                </button>
-            </div>
-            <script>
-            const d = window.parent.document;
-            function lockForScan() {
-                d.keepCapturedPhoto = true;
-                const box = d.querySelector('[data-testid="stCameraInput"]');
-                if (!box) return;
-                const takeBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /take photo/i.test(b.innerText));
-                if (takeBtn) takeBtn.click();
-            }
-            function resumeStream() {
-                d.keepCapturedPhoto = false;
-                const box = d.querySelector('[data-testid="stCameraInput"]');
-                if (!box) return;
-                const clearBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /clear photo/i.test(b.innerText));
-                if (clearBtn) clearBtn.click();
-            }
-            document.getElementById("lockSnapBtn").onclick = lockForScan;
-            document.getElementById("resumeLiveBtn").onclick = resumeStream;
+    if not booth["broadcast_live"]:
+        components.html('<script>const d=window.parent.document;if(d.autoPulse){clearInterval(d.autoPulse);d.autoPulse=null;}d.keepCapturedPhoto=false;</script>', height=0, width=0)
+        return img_buffer
 
-            if (!d.lockSpaceBound) {
-                d.lockSpaceBound = true;
-                d.addEventListener("keydown", (e) => {
-                    if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes(d.activeElement.tagName)) {
-                        e.preventDefault();
-                        lockForScan();
-                    }
-                });
-            }
+    components.html(
+        '''
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button id="lockSnapBtn" type="button" style="flex:1;padding:9px;background:#dc2626;color:#fff;font-weight:800;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
+                📸 Lock Visitor Photo (Spacebar)
+            </button>
+            <button id="resumeLiveBtn" type="button" style="flex:1;padding:9px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
+                🎥 Resume 1s Live Stream
+            </button>
+        </div>
+        <script>
+        const d = window.parent.document;
+        function lockForScan() {
+            d.keepCapturedPhoto = true;
+            const box = d.querySelector('[data-testid="stCameraInput"]');
+            if (!box) return;
+            const takeBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /take photo/i.test(b.innerText));
+            if (takeBtn) takeBtn.click();
+        }
+        function resumeStream() {
+            d.keepCapturedPhoto = false;
+            const box = d.querySelector('[data-testid="stCameraInput"]');
+            if (!box) return;
+            const clearBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /clear photo/i.test(b.innerText));
+            if (clearBtn) clearBtn.click();
+        }
+        document.getElementById("lockSnapBtn").onclick = lockForScan;
+        document.getElementById("resumeLiveBtn").onclick = resumeStream;
 
-            if (d.autoPulse) clearInterval(d.autoPulse);
-            d.autoPulse = setInterval(() => {
-                if (d.keepCapturedPhoto) return;
-                const box = d.querySelector('[data-testid="stCameraInput"]');
-                if (!box) return;
-                const btns = Array.from(box.querySelectorAll('button')).filter(b => !b.disabled);
-                const takeBtn = btns.find(b => /take photo/i.test(b.innerText));
-                const clearBtn = btns.find(b => /clear photo/i.test(b.innerText));
-                if (takeBtn) {
-                    takeBtn.click();
-                } else if (clearBtn) {
-                    clearBtn.click();
+        if (!d.lockSpaceBound) {
+            d.lockSpaceBound = true;
+            d.addEventListener("keydown", (e) => {
+                if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes(d.activeElement.tagName)) {
+                    e.preventDefault();
+                    lockForScan();
                 }
-            }, 1000);
-            </script>
-            ''',
-            height=48,
-        )
+            });
+        }
+
+        if (d.autoPulse) clearInterval(d.autoPulse);
+        d.autoPulse = setInterval(() => {
+            if (d.keepCapturedPhoto) return;
+            const box = d.querySelector('[data-testid="stCameraInput"]');
+            if (!box) return;
+            const btns = Array.from(box.querySelectorAll('button')).filter(b => !b.disabled);
+            const takeBtn = btns.find(b => /take photo/i.test(b.innerText));
+            const clearBtn = btns.find(b => /clear photo/i.test(b.innerText));
+            if (takeBtn) {
+                takeBtn.click();
+            } else if (clearBtn) {
+                clearBtn.click();
+            }
+        }, 1000);
+        </script>
+        ''',
+        height=48,
+    )
     return img_buffer
 
 def render_voice_widget():
@@ -208,3 +211,9 @@ def render_voice_widget():
     )
     st.info("Press **Spacebar** to lock visitor photo & **R** anytime for voice.")
     return audio_buffer
+
+@st.fragment(run_every=3)
+def watch_public_status(expected_maint, expected_bcast):
+    state = sync_booth_state(save=False)
+    if state["maintenance"] != expected_maint or state["broadcast_live"] != expected_bcast:
+        st.rerun()
