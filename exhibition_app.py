@@ -83,7 +83,7 @@ with top_r:
 if booth["maintenance"] and not is_admin:
     st.warning("🛠️ **Exhibition Booth Temporarily Paused (Maintenance Mode)**")
     st.info("Persona AI is currently recharging at **Shri Vaishnav Academy, Indore**. Check back soon!")
-    render_gallery_tab()
+    render_gallery_tab(is_admin)
     st.stop()
 
 tab_scan, tab_survey, tab_gallery = st.tabs([
@@ -151,4 +151,4 @@ with tab_survey:
     render_survey_tab()
 
 with tab_gallery:
-    render_gallery_tab()
+    render_gallery_tab(is_admin)
