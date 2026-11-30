@@ -99,6 +99,25 @@ def handle_qr_pass_landing(gallery):
         )
     else:
         st.warning(f"Pass `{qp_vid}` was not found (or the gallery was cleared). Scan at the booth to generate a new pass!")
+        def render_research_scoreboard(gallery):
+    from collections import Counter
+    total = len(gallery)
+    rated = [x for x in gallery if x.get("accuracy") != "Unrated"]
+    spot_on = sum(1 for x in rated if x.get("accuracy") == "Spot on!")
+    close = sum(1 for x in rated if "Close" in str(x.get("accuracy")))
+    acc_pct = f"{int(round(((spot_on + 0.5 * close) / len(rated)) * 100))}%" if rated else "Awaiting Survey"
+    top_vibe = Counter(x["vibe"] for x in gallery).most_common(1) if gallery else "—"
+    avg_vitality = f"{int(round(sum(x['health'] for x in gallery) / total))}%" if total else "—"
+    sleeps = [x["sleep"] for x in gallery if x.get("sleep") is not None]
+    sleep_txt = f"Avg Sleep: {round(sum(sleeps) / len(sleeps), 1)}h" if sleeps else "Calibrate in Tab 2"
+    with st.container(border=True):
+        st.markdown("**📊 LIVE MULTIMODAL AI BIAS & ACCURACY RESEARCH BOARD (SHRI VAISHNAV ACADEMY)**")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Visitors Scanned", total, f"{len(rated)} calibrated")
+        m2.metric("AI First-Impression Score", acc_pct, f"{spot_on} Spot on!")
+        m3.metric("Top Stall Persona", top_vibe)
+        m4.metric("Avg Est. Vitality", avg_vitality, sleep_txt)
+
 
     if st.button("Open Full Persona AI Scanner", use_container_width=True):
         st.query_params.clear()
