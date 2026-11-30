@@ -86,7 +86,8 @@ def render_live_exhibition_feed():
     if st.button("Refresh Live Feed", use_container_width=True):
         st.rerun()
     components.html('<script>setTimeout(()=>window.parent.document.querySelectorAll("button").forEach(b=>{if(b.innerText.includes("Refresh Live Feed"))b.click();}),2500);</script>', height=0, width=0)
-    def render_admin_booth_cam(booth):
+
+def render_admin_booth_cam(booth):
     img_buffer = st.camera_input("Align face & press SPACEBAR to capture")
     if img_buffer:
         set_latest_capture(Image.open(img_buffer))
@@ -102,7 +103,6 @@ def render_live_exhibition_feed():
 def render_voice_widget():
     st.markdown("**Optional Voice Check (2 sec)**")
     audio_buffer = st.audio_input("Say 'Hello!'")
-    components.html('<button id="recBtn" type="button" style="width:100%;padding:10px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">🎙️ Record / Stop Voice (or Press R)</button><script>const d=window.parent.document;function t(){const b=d.querySelector(\'[data-testid="stAudioInput"]\');if(!b)return;const bs=Array.from(b.querySelectorAll("button")).filter(x=>!x.disabled);if(!bs.length)return;const g=bs.find(x=>/record|stop|start/i.test(x.getAttribute("aria-label")||x.innerText))||bs[bs.length-1];g.click();}document.getElementById("recBtn").onclick=t;if(!d.rK){d.rK=1;d.addEventListener("keydown",e=>{if(e.code==="KeyR"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){e.preventDefault();t();}});}</script>', height=46)
+    components.html('<button id="recBtn" type="button" style="width:100%;padding:10px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">🎙️ Record / Stop Voice (or Press R)</button><script>const d=window.parent.document;if(!d.sb){d.sb=1;d.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){const b=d.querySelector(\'[data-testid="stCameraInput"] button\');if(b&&!b.disabled){e.preventDefault();b.click();}}});}function t(){const b=d.querySelector(\'[data-testid="stAudioInput"]\');if(!b)return;const bs=Array.from(b.querySelectorAll("button")).filter(x=>!x.disabled);if(!bs.length)return;const g=bs.find(x=>/record|stop|start/i.test(x.getAttribute("aria-label")||x.innerText))||bs[bs.length-1];g.click();}document.getElementById("recBtn").onclick=t;if(!d.rK){d.rK=1;d.addEventListener("keydown",e=>{if(e.code==="KeyR"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){e.preventDefault();t();}});}</script>', height=46)
     st.info("Press **Spacebar** for photo & **R** anytime to start/stop or re-record voice.")
     return audio_buffer
-
