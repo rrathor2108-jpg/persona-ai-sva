@@ -5,9 +5,10 @@ from PIL import Image
 from styles import CSS_STYLES, get_front_banner_html, build_card_html
 from vision_scan import VisitorProfile, run_vision_scan
 from booth_cache import (
-    get_confirmed_cache, get_booth_state, set_latest_capture,
+    get_confirmed_cache, sync_booth_state, set_latest_capture,
     get_live_booth_pil, render_live_exhibition_feed,
-    find_spot_on_match, render_admin_booth_cam, render_voice_widget
+    find_spot_on_match, render_admin_booth_cam, render_voice_widget,
+    watch_public_status
 )
 from gallery import (
     get_scan_gallery, save_scan_to_gallery, render_survey_tab,
@@ -20,7 +21,7 @@ st.markdown(CSS_STYLES, unsafe_allow_html=True)
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 SECRET_GROQ = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
 ADMIN_PIN = st.secrets.get("ADMIN_PIN", "2026") if hasattr(st, "secrets") else "2026"
-booth = get_booth_state()
+booth = sync_booth_state(save=False)
 
 defaults = {
     "step": "scan", "profile": None, "visitor_photo": None,
@@ -33,7 +34,6 @@ for k, v in defaults.items():
 
 def reset_visitor():
     st.session_state.step = "scan"
-    st.session_state.pop("admin_captured_pil", None)
     st.session_state.profile = None
     st.session_state.visitor_photo = None
     st.session_state.voice_summary = "BALANCED"
@@ -58,8 +58,12 @@ with st.sidebar:
     is_admin = (entered_pin == ADMIN_PIN)
     if is_admin:
         st.success("Admin Unlocked")
-        booth["maintenance"] = st.toggle("Maintenance Mode (Pause Public)", value=booth["maintenance"])
-        booth["broadcast_live"] = st.toggle("Broadcast Booth Camera to Visitors", value=booth["broadcast_live"])
+        new_maint = st.toggle("Maintenance Mode (Pause Public)", value=booth["maintenance"])
+        new_bcast = st.toggle("Broadcast Booth Camera to Visitors", value=booth["broadcast_live"])
+        if new_maint != booth["maintenance"] or new_bcast != booth["broadcast_live"]:
+            booth["maintenance"] = new_maint
+            booth["broadcast_live"] = new_bcast
+            sync_booth_state(save=True)
         mock_scan = st.toggle("Demo Mode (No API Used)", value=False)
         instant_chat = st.toggle("Offline Instant Chat", value=False)
         api_key = st.text_input("Override Gemini Key", value=SECRET_GEMINI, type="password")
@@ -79,6 +83,9 @@ with top_r:
     if st.button("Reset for Next Visitor", type="primary", use_container_width=True):
         reset_visitor()
         st.rerun()
+
+if not is_admin:
+    watch_public_status(booth["maintenance"], booth["broadcast_live"])
 
 if booth["maintenance"] and not is_admin:
     st.warning("🛠️ **Exhibition Booth Temporarily Paused (Maintenance Mode)**")
@@ -111,11 +118,11 @@ with tab_scan:
         with col2:
             audio_buffer = render_voice_widget()
             if st.button("Analyze & Generate Pass", type="primary", use_container_width=True):
-                raw_img = st.session_state.get("admin_captured_pil") if img_buffer == "ADMIN_CAPTURED_PIL" else (get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None))
+                raw_img = get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None)
                 if raw_img is None and not mock_scan:
                     st.warning("Please take/upload a photo first!")
                 else:
-                    set_latest_capture(raw_img)
+                    set_latest_capture(raw_img, is_official_scan=True)
                     small_img = raw_img.copy() if raw_img else None
                     if small_img:
                         small_img.thumbnail((320, 320))
