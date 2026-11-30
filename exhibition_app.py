@@ -144,6 +144,10 @@ if (!d.recKeyBound) {
         left_col, right_col = st.columns([1.2, 1], gap="large")
         with left_col:
             st.markdown(build_card_html(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo), unsafe_allow_html=True)
+            if st.session_state.get("last_ai_error"):
+    with st.expander("View AI Diagnostic Log (Admin)", expanded=True):
+        st.code(st.session_state["last_ai_error"])
+
         with right_col:
             if st.session_state.step == "survey":
                 if tts_enabled:
