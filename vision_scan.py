@@ -45,11 +45,15 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
             g_models = []
             for m in client.models.list():
                 name = m.name.replace("models/", "")
-                if "flash" in name and "tts" not in name and "image" not in name and "audio" not in name:
+                if "flash" in name and not any(bad in name for bad in ["omni", "tts", "image", "audio", "thinking"]):
                     g_models.append(name)
-            g_models.sort(key=lambda x: (0 if "lite" in x else 1, x), reverse=True)
+            g_models.sort(key=lambda x: (1 if "preview" in x else 0, 0 if "lite" in x else 1))
 
+            tried = 0
             for m_name in g_models:
+                if tried >= 2:
+                    break
+                tried += 1
                 try:
                     res = client.models.generate_content(
                         model=m_name,
@@ -63,7 +67,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
                     return VisitorProfile.model_validate_json(res.text)
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:45]}"
-                    break
+                    continue
         except Exception as e:
             err_msg = f"GemInit: {str(e)[:45]}"
 
@@ -73,13 +77,22 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
             from groq import Groq
             telemetry = _extract_photo_telemetry(small_img)
             g = Groq(api_key=groq_key.strip(), timeout=remaining, max_retries=0)
+
+            active_groq = []
+            for m in g.models.list().data:
+                mid = m.id
+                if not any(bad in mid.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"]):
+                    active_groq.append(mid)
+            active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
+            chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
+
             groq_prompt = (
                 f"{detailed_prompt}\n"
                 f"Live Camera Biometric Telemetry: {telemetry}. "
                 f"Create a fresh, creative, non-generic visitor profile tailored to these exact camera & voice signals!"
             )
             gr = g.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model=chosen_groq,
                 messages=[{"role": "user", "content": groq_prompt}],
                 response_format={"type": "json_object"},
                 temperature=0.85,
@@ -89,7 +102,5 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
             return VisitorProfile(**data)
         except Exception as e:
             err_msg += f" | Groq: {str(e)[:55]}"
-    elif not groq_key.strip():
-        err_msg += " | Groq key empty!"
 
     return VisitorProfile(facial_notes=err_msg if err_msg else "Fallback active")
