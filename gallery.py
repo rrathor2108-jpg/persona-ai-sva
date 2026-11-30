@@ -35,13 +35,46 @@ def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated"):
     if len(gallery) > 20:
         gallery.pop()
 
+def render_survey_tab():
+    p = st.session_state.get("profile")
+    if p is None:
+        st.info("Run a quick face/photo scan in the **1. AI Persona Scanner** tab first so we can compare the AI's guess against your real self!")
+        return
+
+    st.subheader(f"Human-in-the-Loop Calibration — Visitor `{st.session_state.visitor_id}`")
+    st.caption(f"The AI initially assumed you are **'{p.initial_vibe}'** (Vitality: **{p.health_score}%**, Study Index: **{p.study_stat}%**). Calibrate your real traits below to train your AI Twin!")
+
+    with st.form("deep_calibration_form"):
+        c1, c2 = st.columns(2, gap="large")
+        with c1:
+            acc = st.radio("1. How accurate was the AI's first impression?", ["Spot on!", "Close, missed a few details", "Way off!"], horizontal=False)
+            role = st.selectbox("2. Who are you visiting as today?", ["Student (Shri Vaishnav Academy)", "Parent / Guardian", "Teacher / Judge", "Guest Visitor"])
+            topic = st.selectbox("3. What excites you most?", ["AI, Coding & Future Tech", "Sports, Fitness & Athletics", "Business, Startups & Finance", "Arts, Music & Cinema", "Science & Space"])
+        with c2:
+            sleep_hrs = st.slider("4. How many hours did you sleep last night?", 3, 12, 7)
+            work_style = st.radio("5. Your real-world energy style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"], horizontal=False)
+            goal = st.text_input("6. One goal you want to crush in 2026:", placeholder="e.g., Crack JEE, build an app, get fit...")
+            vibe = st.radio("7. AI Twin Personality:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
+
+        if st.form_submit_button("Save Calibration & Launch AI Twin", type="primary", use_container_width=True):
+            st.session_state.survey_data = {
+                "accuracy": acc, "role": role, "topic": topic,
+                "sleep_hours": f"{sleep_hrs} hrs", "work_style": work_style,
+                "goal_2026": goal.strip() or "Level up every day", "vibe": vibe
+            }
+            save_scan_to_gallery(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc)
+            st.session_state.messages = [{
+                "role": "assistant",
+                "content": f"Calibration locked in! You're a {role} into {topic} running on {sleep_hrs}h of sleep—switch back to Tab 1 to chat with your calibrated AI Twin!"
+            }]
+            st.session_state.step = "chat"
+            st.success("Calibration saved! Switch to the **1. AI Persona Scanner** tab to chat with your AI Twin.")
+
 def render_gallery_tab():
     gallery = get_scan_gallery()
     feedbacks = get_feedback_list()
-
     col_wall, col_fb = st.columns([1.4, 1], gap="large")
 
-    # LEFT: PREVIOUS SCANS WALL
     with col_wall:
         st.subheader("Recent Visitor Scans")
         if not gallery:
@@ -57,7 +90,6 @@ def render_gallery_tab():
                         st.caption(f"Age: {item['age']} | Vitality: {item['health']}%")
                         st.write(f"Verdict: **{item['accuracy']}**")
 
-    # RIGHT: MINI FEEDBACK FOR SHUBHAM + OFFICIAL SCHOOL QR SLOT
     with col_fb:
         with st.container(border=True):
             st.subheader("Rate Persona AI (For Shubham)")
@@ -77,7 +109,6 @@ def render_gallery_tab():
                     })
                     st.success("Thanks for rating Shubham's Persona AI!")
 
-        # OFFICIAL SCHOOL QR DISPLAY (AUTO-APPEARS WHEN YOU UPLOAD school_feedback_qr.png)
         for qr_fn in ["school_feedback_qr.png", "school_feedback_qr.jpg", "school_feedback_qr.jpeg"]:
             if os.path.exists(qr_fn):
                 with st.container(border=True):
@@ -87,7 +118,7 @@ def render_gallery_tab():
 
         if feedbacks:
             st.markdown("**Recent Visitor Reviews:**")
-            for fb in feedbacks[:6]:
+            for fb in feedbacks:
                 st.caption(f"{fb['stars']} **{fb['name']}**: {fb['comment']}")
 
 def analyze_voice(audio_bytes):
