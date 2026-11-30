@@ -16,34 +16,38 @@ from gallery import (
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
-components.html('<script>const d=window.parent.document;if(!d.sb){d.sb=1;d.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){const b=d.querySelector(\'[data-testid="stCameraInput"] button\');if(b&&!b.disabled){e.preventDefault();b.click();}}});}</script>', height=0, width=0)
 
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 SECRET_GROQ = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
 ADMIN_PIN = st.secrets.get("ADMIN_PIN", "2026") if hasattr(st, "secrets") else "2026"
 booth = get_booth_state()
 
-for k, v in {
+defaults = {
     "step": "scan", "profile": None, "visitor_photo": None,
     "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}",
     "messages": [], "survey_data": {}, "last_spoken": ""
-}.items():
+}
+for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
 def reset_visitor():
-    st.session_state.update({
-        "step": "scan", "profile": None, "visitor_photo": None,
-        "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}",
-        "messages": [], "survey_data": {}, "last_spoken": ""
-    })
+    st.session_state.step = "scan"
+    st.session_state.profile = None
+    st.session_state.visitor_photo = None
+    st.session_state.voice_summary = "BALANCED"
+    st.session_state.visitor_id = f"SVA-{random.randint(1000, 9999)}"
+    st.session_state.messages = []
+    st.session_state.survey_data = {}
+    st.session_state.last_spoken = ""
 
 def speak_tts(text):
     if not text or text == st.session_state.last_spoken:
         return
     st.session_state.last_spoken = text
     clean = text.replace('"', '\\"').replace("\n", " ")
-    components.html(f'<script>window.parent.speechSynthesis.cancel();const m=new SpeechSynthesisUtterance("{clean}");m.rate=1.15;window.parent.speechSynthesis.speak(m);</script>', height=0, width=0)
+    js = f'<script>window.parent.speechSynthesis.cancel();const m=new SpeechSynthesisUtterance("{clean}");m.rate=1.15;window.parent.speechSynthesis.speak(m);</script>'
+    components.html(js, height=0, width=0)
 
 with st.sidebar:
     st.header("Persona AI")
@@ -70,7 +74,6 @@ top_l, top_r = st.columns([4.2, 1])
 with top_l:
     st.markdown(get_front_banner_html(), unsafe_allow_html=True)
 with top_r:
-    st.write("")
     st.write("")
     if st.button("Reset for Next Visitor", type="primary", use_container_width=True):
         reset_visitor()
@@ -101,7 +104,7 @@ with tab_scan:
                 img_buffer = "LIVE_BOOTH_FEED"
             else:
                 cam_mode = st.radio("Select Image Source:", ["Live Camera Feed", "Local Photo Upload"], horizontal=True)
-                img_buffer = st.camera_input("Align your face and press SPACEBAR") if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a selfie", type=["jpg", "jpeg", "png", "webp"])
+                img_buffer = st.camera_input("Align your face and click Take Photo") if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a selfie", type=["jpg", "jpeg", "png", "webp"])
                 if cam_mode != "Live Camera Feed" and img_buffer:
                     st.image(img_buffer, width=320)
         with col2:
@@ -135,7 +138,6 @@ with tab_scan:
                     st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to personalize me, or ask me anything right now!"}]
                     st.session_state.step = "chat"
                     st.rerun()
-
     elif st.session_state.step in ["survey", "chat"]:
         p = st.session_state.profile
         left_col, right_col = st.columns([1.2, 1], gap="large")
