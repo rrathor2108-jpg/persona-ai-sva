@@ -97,7 +97,30 @@ def render_admin_booth_cam(booth):
         if stream_in.startswith("data:image/jpeg;base64,"):
             booth["live_stream_b64"] = stream_in.split(",", 1).pop()
             booth["stream_time"] = time.strftime("%I:%M:%S %p")
-        components.html('<script>const d=window.parent.document;const inp=d.querySelector(\'input[aria-label="live_stream_pipe"]\');if(inp){inp.style.display="none";if(!d.canvasPipe){d.canvasPipe=setInterval(()=>{const v=d.querySelector(\'[data-testid="stCameraInput"] video\');if(v&&v.readyState===4){const c=document.createElement("canvas");c.width=320;c.height=240;c.getContext("2d").drawImage(v,0,0,320,240);const url=c.toDataURL("image/jpeg",0.65);const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set;setter.call(inp,url);inp.dispatchEvent(new Event("input",{bubbles:true}));}},2000);}}</script>', height=0, width=0)
+        components.html('''
+        <script>
+        const d = window.parent.document;
+        const inp = d.querySelector('input[aria-label="live_stream_pipe"]');
+        if (inp) {
+            inp.style.cssText = "opacity:0;height:1px;position:fixed;left:-9999px;";
+            if (!d.canvasPipe) {
+                d.canvasPipe = setInterval(() => {
+                    const v = d.querySelector('[data-testid="stCameraInput"] video');
+                    if (v && v.readyState === 4) {
+                        const c = document.createElement("canvas");
+                        c.width = 320; c.height = 240;
+                        c.getContext("2d").drawImage(v, 0, 0, 320, 240);
+                        const url = c.toDataURL("image/jpeg", 0.6);
+                        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+                        setter.call(inp, url);
+                        inp.dispatchEvent(new Event("input", { bubbles: true }));
+                        inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true }));
+                    }
+                }, 2500);
+            }
+        }
+        </script>
+        ''', height=0, width=0)
     return img_buffer
 
 def render_voice_widget():
