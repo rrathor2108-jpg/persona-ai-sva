@@ -70,7 +70,7 @@ def find_spot_on_match(pil_img):
             return (item["profile"], item["vid"])
     return None
 
-def set_latest_capture(pil_img):
+def set_latest_capture(pil_img, is_official_scan=False):
     if pil_img is None:
         return
     t = pil_img.copy()
@@ -80,10 +80,11 @@ def set_latest_capture(pil_img):
     b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
     now = time.strftime("%I:%M:%S %p")
     state = sync_booth_state(save=False)
-    state["latest_capture_b64"] = b64
-    state["capture_time"] = now
     state["live_stream_b64"] = b64
     state["stream_time"] = now
+    if is_official_scan or not state["latest_capture_b64"]:
+        state["latest_capture_b64"] = b64
+        state["capture_time"] = now
     sync_booth_state(save=True)
 
 def get_live_booth_pil():
@@ -129,21 +130,54 @@ def render_live_exhibition_feed():
     _live_feed_images()
 
 def render_admin_booth_cam(booth):
-    img_buffer = st.camera_input("Align visitor & press SPACEBAR (or click Take Photo) to capture")
+    img_buffer = st.camera_input("Press SPACEBAR (or button below) to lock visitor photo for scan")
     if img_buffer:
         pil = Image.open(img_buffer)
-        set_latest_capture(pil)
-        if booth["broadcast_live"]:
-            st.success(f"🔴 Live Feed & Latest Capture updated at {booth['stream_time']}!")
+        set_latest_capture(pil, is_official_scan=False)
 
     if booth["broadcast_live"]:
-        st.caption("🔴 Auto-streaming booth feed every 1s...")
         components.html(
             '''
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+                <button id="lockSnapBtn" type="button" style="flex:1;padding:9px;background:#dc2626;color:#fff;font-weight:800;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
+                    📸 Lock Visitor Photo (Spacebar)
+                </button>
+                <button id="resumeLiveBtn" type="button" style="flex:1;padding:9px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
+                    🎥 Resume 1s Live Stream
+                </button>
+            </div>
             <script>
             const d = window.parent.document;
+            function lockForScan() {
+                d.keepCapturedPhoto = true;
+                const box = d.querySelector('[data-testid="stCameraInput"]');
+                if (!box) return;
+                const takeBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /take photo/i.test(b.innerText));
+                if (takeBtn) takeBtn.click();
+            }
+            function resumeStream() {
+                d.keepCapturedPhoto = false;
+                const box = d.querySelector('[data-testid="stCameraInput"]');
+                if (!box) return;
+                const clearBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /clear photo/i.test(b.innerText));
+                if (clearBtn) clearBtn.click();
+            }
+            document.getElementById("lockSnapBtn").onclick = lockForScan;
+            document.getElementById("resumeLiveBtn").onclick = resumeStream;
+
+            if (!d.lockSpaceBound) {
+                d.lockSpaceBound = true;
+                d.addEventListener("keydown", (e) => {
+                    if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes(d.activeElement.tagName)) {
+                        e.preventDefault();
+                        lockForScan();
+                    }
+                });
+            }
+
             if (d.autoPulse) clearInterval(d.autoPulse);
             d.autoPulse = setInterval(() => {
+                if (d.keepCapturedPhoto) return;
                 const box = d.querySelector('[data-testid="stCameraInput"]');
                 if (!box) return;
                 const btns = Array.from(box.querySelectorAll('button')).filter(b => !b.disabled);
@@ -151,14 +185,13 @@ def render_admin_booth_cam(booth):
                 const clearBtn = btns.find(b => /clear photo/i.test(b.innerText));
                 if (takeBtn) {
                     takeBtn.click();
-                } else if (clearBtn && !d.keepCapturedPhoto) {
+                } else if (clearBtn) {
                     clearBtn.click();
                 }
             }, 1000);
             </script>
             ''',
-            height=0,
-            width=0,
+            height=48,
         )
     return img_buffer
 
@@ -173,5 +206,5 @@ def render_voice_widget():
         height=46,
         width=0,
     )
-    st.info("Press **Spacebar** for photo & **R** anytime to start/stop or re-record voice.")
+    st.info("Press **Spacebar** to lock visitor photo & **R** anytime for voice.")
     return audio_buffer
