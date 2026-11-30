@@ -1,11 +1,16 @@
 import base64
 import io
+import json
+import os
+import tempfile
 import time
 import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 from styles import _get_logo
+
+STATE_FILE = os.path.join(tempfile.gettempdir(), "sva_booth_state.json")
 
 @st.cache_resource
 def get_confirmed_cache():
@@ -18,6 +23,23 @@ def get_booth_state():
         "live_stream_b64": "", "stream_time": "",
         "latest_capture_b64": "", "capture_time": ""
     }
+
+def sync_booth_state(save=False):
+    state = get_booth_state()
+    if save:
+        try:
+            with open(STATE_FILE, "w", encoding="utf-8") as f:
+                json.dump(state, f)
+        except Exception:
+            pass
+    else:
+        try:
+            if os.path.exists(STATE_FILE):
+                with open(STATE_FILE, "r", encoding="utf-8") as f:
+                    state.update(json.load(f))
+        except Exception:
+            pass
+    return state
 
 def compute_img_fingerprint(pil_img):
     if pil_img is None:
@@ -57,20 +79,21 @@ def set_latest_capture(pil_img):
     t.convert("RGB").save(buf, format="JPEG", quality=82)
     b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
     now = time.strftime("%I:%M:%S %p")
-    state = get_booth_state()
+    state = sync_booth_state(save=False)
     state["latest_capture_b64"] = b64
     state["capture_time"] = now
     state["live_stream_b64"] = b64
     state["stream_time"] = now
+    sync_booth_state(save=True)
 
 def get_live_booth_pil():
-    state = get_booth_state()
+    state = sync_booth_state(save=False)
     b64 = state.get("latest_capture_b64") or state.get("live_stream_b64", "")
     return Image.open(io.BytesIO(base64.b64decode(b64))) if b64 else None
 
-@st.fragment(run_every=3)
+@st.fragment(run_every=1)
 def _live_feed_images():
-    state = get_booth_state()
+    state = sync_booth_state(save=False)
     c_live, c_snap = st.columns(2, gap="medium")
     with c_live:
         st.markdown("**🎥 Latest Booth Feed**")
@@ -81,7 +104,7 @@ def _live_feed_images():
                 caption=f"Updated {state['stream_time']}",
             )
         else:
-            st.info("Waiting for Shubham's booth camera to snap a frame...")
+            st.info("Waiting for Shubham's booth camera to snap a photo...")
     with c_snap:
         st.markdown("**📸 Latest Captured Scan**")
         if state["latest_capture_b64"]:
@@ -106,14 +129,38 @@ def render_live_exhibition_feed():
     _live_feed_images()
 
 def render_admin_booth_cam(booth):
-    img_buffer = st.camera_input("Align visitor & press SPACEBAR (or click Take Photo) to capture & broadcast")
+    img_buffer = st.camera_input("Align visitor & press SPACEBAR (or click Take Photo) to capture")
     if img_buffer:
         pil = Image.open(img_buffer)
         set_latest_capture(pil)
         if booth["broadcast_live"]:
-            st.success(f"🔴 Broadcasted to all visitor screens at {booth['stream_time']}!")
-        return img_buffer
-    return None
+            st.success(f"🔴 Live Feed & Latest Capture updated at {booth['stream_time']}!")
+
+    if booth["broadcast_live"]:
+        st.caption("🔴 Auto-streaming booth feed every 1s...")
+        components.html(
+            '''
+            <script>
+            const d = window.parent.document;
+            if (d.autoPulse) clearInterval(d.autoPulse);
+            d.autoPulse = setInterval(() => {
+                const box = d.querySelector('[data-testid="stCameraInput"]');
+                if (!box) return;
+                const btns = Array.from(box.querySelectorAll('button')).filter(b => !b.disabled);
+                const takeBtn = btns.find(b => /take photo/i.test(b.innerText));
+                const clearBtn = btns.find(b => /clear photo/i.test(b.innerText));
+                if (takeBtn) {
+                    takeBtn.click();
+                } else if (clearBtn && !d.keepCapturedPhoto) {
+                    clearBtn.click();
+                }
+            }, 1000);
+            </script>
+            ''',
+            height=0,
+            width=0,
+        )
+    return img_buffer
 
 def render_voice_widget():
     st.markdown("**Optional Voice Check (2 sec)**")
