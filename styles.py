@@ -18,48 +18,98 @@ def _get_logo(size=54):
 
 def get_sliding_bg_html():
     b64 = _get_logo_b64()
-    if b64:
-        svg = (
-            f'<svg xmlns="http://w3.org" width="210" height="210" viewBox="0 0 210 210">'
-            f'<g transform="rotate(-24 105 105)" opacity="0.11">'
-            f'<image href="data:image/png;base64,{b64}" x="65" y="34" width="80" height="80"/>'
-            f'<text x="105" y="138" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
-            f'<text x="105" y="154" font-family="sans-serif" font-size="9" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1">BY SHUBHAM JOSHI</text>'
-            f'</g></svg>'
-        )
-    else:
-        svg = (
-            '<svg xmlns="http://w3.org" width="210" height="210" viewBox="0 0 210 210">'
-            '<g transform="rotate(-24 105 105)" opacity="0.11">'
-            '<circle cx="105" cy="74" r="34" fill="none" stroke="#eab308" stroke-width="3"/>'
-            '<text x="105" y="81" font-family="sans-serif" font-size="20" font-weight="900" fill="#eab308" text-anchor="middle">SVA</text>'
-            '<text x="105" y="132" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
-            '<text x="105" y="148" font-family="sans-serif" font-size="9" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1">BY SHUBHAM JOSHI</text>'
-            '</g></svg>'
-        )
-    encoded_svg = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    tile_img = f"data:image/png;base64,{b64}" if b64 else ""
     return f"""
-    <style>
-    @keyframes svaDiagonalSlide {{
-        0% {{ background-position: 0px 0px; }}
-        100% {{ background-position: 420px 420px; }}
-    }}
-    [data-testid="stAppViewContainer"] {{
-        background-image: url("data:image/svg+xml;base64,{encoded_svg}");
-        background-repeat: repeat;
-        background-size: 210px 210px;
-        animation: svaDiagonalSlide 20s linear infinite;
-    }}
-    </style>
+    <script>
+    (function() {{
+        const d = window.parent.document;
+        if (!d.getElementById("sva-bg-style")) {{
+            const st = d.createElement("style");
+            st.id = "sva-bg-style";
+            st.innerHTML = `
+                @keyframes svaDiagMove {{
+                    0% {{ transform: translate3d(0, 0, 0); }}
+                    100% {{ transform: translate3d(-220px, -220px, 0); }}
+                }}
+                #sva-sliding-layer {{
+                    position: fixed;
+                    top: -220px; left: -220px;
+                    width: calc(100vw + 440px);
+                    height: calc(100vh + 440px);
+                    pointer-events: none;
+                    z-index: 0;
+                    display: grid;
+                    grid-template-columns: repeat(auto-fill, 220px);
+                    grid-auto-rows: 220px;
+                    animation: svaDiagMove 14s linear infinite;
+                    opacity: 0.13;
+                }}
+                .sva-tile {{
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    transform: rotate(-25deg);
+                    font-family: sans-serif;
+                    font-weight: 900;
+                    font-size: 11px;
+                    letter-spacing: 1px;
+                    text-align: center;
+                }}
+                [data-testid="stAppViewContainer"], .stMain, [data-testid="stMain"] {{
+                    background-color: transparent !important;
+                }}
+                .block-container {{
+                    position: relative;
+                    z-index: 1;
+                }}
+            `;
+            d.head.appendChild(st);
+        }}
+
+        let layer = d.getElementById("sva-sliding-layer");
+        if (!layer) {{
+            layer = d.createElement("div");
+            layer.id = "sva-sliding-layer";
+            const imgTag = "{tile_img}" ? '<img src="{tile_img}" style="width:68px;height:68px;border-radius:50%;margin-bottom:6px;">' : '<div style="width:58px;height:58px;border-radius:50%;border:3px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:6px;">SVA</div>';
+            let tiles = "";
+            for (let i = 0; i < 90; i++) {{
+                tiles += '<div class="sva-tile">' + imgTag + '<div>SHRI VAISHNAV ACADEMY</div><div style="font-size:9px;opacity:0.85;">BY SHUBHAM JOSHI</div></div>';
+            }}
+            layer.innerHTML = tiles;
+            d.body.appendChild(layer);
+        }}
+
+        function syncContrast() {{
+            const bg = window.parent.getComputedStyle(d.body).backgroundColor || "";
+            const m = bg.match(/\\d+/g);
+            const isLight = m ? ((parseInt(m[0]) + parseInt(m[1]) + parseInt(m[2])) / 3 > 128) : false;
+            layer.style.color = isLight ? "#000000" : "#ffffff";
+            const banner = d.querySelector(".sva-banner");
+            const bTitle = d.querySelector(".sva-banner-title");
+            const bSub = d.querySelector(".sva-banner-sub");
+            if (banner && bTitle && bSub) {{
+                banner.style.background = isLight ? "#0f172a" : "#ffffff";
+                banner.style.borderColor = isLight ? "#eab308" : "#0f172a";
+                bTitle.style.color = isLight ? "#ffffff" : "#0f172a";
+                bSub.style.color = isLight ? "#facc15" : "#92400e";
+            }}
+        }}
+        syncContrast();
+        if (!d.svaContrastTimer) {{
+            d.svaContrastTimer = setInterval(syncContrast, 800);
+        }}
+    }})();
+    </script>
     """
 
 CSS_STYLES = """
 <style>
     .block-container { padding-top: 1.4rem !important; max-width: 1220px; }
     .sva-banner {
-        background: #0f172a;
-        color: #ffffff;
-        border: 2px solid #eab308;
+        background: #ffffff;
+        color: #0f172a;
+        border: 2px solid #0f172a;
         border-bottom: 5px solid #eab308;
         border-radius: 12px;
         padding: 14px 20px;
@@ -68,19 +118,10 @@ CSS_STYLES = """
         justify-content: space-between;
         margin-bottom: 14px;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+        transition: background 0.25s ease, color 0.25s ease;
     }
-    .sva-banner-title { font-size: 19px; font-weight: 900; letter-spacing: 0.6px; color: #ffffff; }
-    .sva-banner-sub { font-size: 12.5px; font-weight: 800; color: #facc15; margin-top: 2px; }
-    @media (prefers-color-scheme: light) {
-        .sva-banner {
-            background: #ffffff;
-            color: #0f172a;
-            border: 2px solid #0f172a;
-            border-bottom: 5px solid #eab308;
-        }
-        .sva-banner-title { color: #0f172a; }
-        .sva-banner-sub { color: #92400e; }
-    }
+    .sva-banner-title { font-size: 19px; font-weight: 900; letter-spacing: 0.6px; color: #0f172a; }
+    .sva-banner-sub { font-size: 12.5px; font-weight: 800; color: #92400e; margin-top: 2px; }
     .sva-card {
         background: #ffffff;
         border: 2px solid #111827;
