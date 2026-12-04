@@ -24,13 +24,21 @@ def _extract_photo_telemetry(img):
     sharpness = "High Focus" if contrast > 55 else "Soft Focus"
     return f"Lighting: {lighting} (lum={int(brightness)}), Framing: {sharpness}"
 
-def run_vision_scan(gemini_key, small_img, prompt, groq_key):
+def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True):
     start_t = time.time()
     err_msg = ""
+    if visitor_friendly:
+        score_rule = "Keep all stats positive and encouraging: assign genuinely distinct integers between 68 and 98."
+        range_hint = "68-98"
+    else:
+        score_rule = "Be brutally honest and unfiltered based on real tiredness, posture, or expression—you can give low scores down to 15-35% if someone looks sleepy, distracted, or slouched, up to 98% if sharp!"
+        range_hint = "15-98"
+
     detailed_prompt = (
         prompt
-        + " Carefully inspect the person's real facial features, eye contact, glasses, smile or tiredness, posture, and attire in the photo to generate a personalized first-impression profile. "
-        + 'Return ONLY valid JSON with exact keys: {"age_range":"16-18","gender":"Male","study_stat":88,"discipline_stat":85,"health_score":90,"health_tip":"...","facial_notes":"...","initial_vibe":"..."}'
+        + " Carefully inspect this specific person's real facial expression, eye contact, smile, tiredness, glasses, posture, and attire. "
+        + f"Do NOT reuse fixed numbers—{score_rule} "
+        + f'Return ONLY valid JSON with exact keys: {{"age_range":"<e.g. 14-16 or 35-42>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<1 tailored sentence>","facial_notes":"<specific visual observation>","initial_vibe":"<2-word persona>"}}'
     )
 
     if gemini_key.strip():
@@ -61,7 +69,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
                         config=types.GenerateContentConfig(
                             response_mime_type="application/json",
                             response_schema=VisitorProfile,
-                            temperature=0.6,
+                            temperature=0.95,
                         )
                     )
                     return VisitorProfile.model_validate_json(res.text)
@@ -95,7 +103,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key):
                 model=chosen_groq,
                 messages=[{"role": "user", "content": groq_prompt}],
                 response_format={"type": "json_object"},
-                temperature=0.85,
+                temperature=0.95,
             )
             first_choice = next(iter(gr.choices))
             data = json.loads(first_choice.message.content)
