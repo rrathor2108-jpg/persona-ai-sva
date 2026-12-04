@@ -49,7 +49,6 @@ def compute_img_fingerprint(pil_img):
 
 def lock_spot_on_profile(pil_img, profile, vid):
     fp = compute_img_fingerprint(pil_img)
-    st.session_state["locked_spot_on"] = (profile, vid)
     if fp is None:
         return
     cache = get_confirmed_cache()
@@ -60,8 +59,6 @@ def lock_spot_on_profile(pil_img, profile, vid):
     cache.insert(0, {"fp": fp, "profile": profile, "vid": vid})
 
 def find_spot_on_match(pil_img):
-    if "locked_spot_on" in st.session_state:
-        return st.session_state["locked_spot_on"]
     fp = compute_img_fingerprint(pil_img)
     if fp is None:
         return None
