@@ -62,6 +62,7 @@ with st.sidebar:
     is_admin = (entered_pin == ADMIN_PIN)
     if is_admin:
         st.success("Admin Unlocked")
+        visitor_friendly = st.toggle("Visitor-Friendly Scores (68%+)", value=True)
         booth["maintenance"] = st.toggle("Maintenance Mode (Pause Public)", value=booth["maintenance"])
         booth["broadcast_live"] = st.toggle("Broadcast Booth Camera to Visitors", value=booth["broadcast_live"])
         sync_booth_state(save=True)
@@ -75,7 +76,7 @@ with st.sidebar:
             get_confirmed_cache().clear()
             st.rerun()
     else:
-        mock_scan, instant_chat, api_key, groq_key = False, False, SECRET_GEMINI, SECRET_GROQ
+        visitor_friendly, mock_scan, instant_chat, api_key, groq_key = True, False, False, SECRET_GEMINI, SECRET_GROQ
 
 top_l, top_r = st.columns([4.2, 1])
 with top_l:
@@ -145,8 +146,8 @@ with tab_scan:
                             if not api_key.strip() and not groq_key.strip():
                                 st.error("No API keys found! Add them in Streamlit Cloud Secrets.")
                                 st.stop()
-                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: age_range, gender, study_stat (70-98), discipline_stat (70-98), health_score (75-98), 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
-                            st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key)
+                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
+                            st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key, visitor_friendly=visitor_friendly)
                     save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img, voice_tag=tag)
                     st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to personalize me, or ask me anything right now!"}]
                     st.session_state.step = "chat"
