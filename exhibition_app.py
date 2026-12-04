@@ -2,7 +2,7 @@ import random
 import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
-from styles import CSS_STYLES, get_front_banner_html, build_card_html
+from styles import CSS_STYLES, get_front_banner_html, build_card_html, get_sliding_bg_html
 from vision_scan import VisitorProfile, run_vision_scan
 from booth_cache import (
     get_confirmed_cache, sync_booth_state, set_latest_capture,
@@ -18,6 +18,7 @@ from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
+st.markdown(get_sliding_bg_html(), unsafe_allow_html=True)
 
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 SECRET_GROQ = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
@@ -85,7 +86,6 @@ with top_r:
         reset_visitor()
         st.rerun()
 
-# DIRECT PHONE LANDING WHEN VISITOR SCANS THEIR PASS QR CODE
 if handle_qr_pass_landing(get_scan_gallery()):
     st.stop()
 
