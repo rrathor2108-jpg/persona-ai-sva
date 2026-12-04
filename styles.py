@@ -19,18 +19,18 @@ def get_sliding_bg_html():
     b64 = _get_logo_b64()
     if b64:
         svg = (
-            f'<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 180 180">'
-            f'<g transform="rotate(-25 90 90)" opacity="0.065">'
-            f'<image href="data:image/png;base64,{b64}" x="52" y="34" width="76" height="76"/>'
-            f'<text x="90" y="132" font-family="sans-serif" font-size="11" font-weight="900" fill="#111827" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
+            f'<svg xmlns="http://w3.org" width="190" height="190" viewBox="0 0 190 190">'
+            f'<g transform="rotate(-25 95 95)" opacity="0.06">'
+            f'<image href="data:image/png;base64,{b64}" x="57" y="36" width="76" height="76"/>'
+            f'<text x="95" y="136" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
             f'</g></svg>'
         )
     else:
         svg = (
-            '<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 180 180">'
-            '<g transform="rotate(-25 90 90)" opacity="0.065">'
-            '<text x="90" y="88" font-family="sans-serif" font-size="22" font-weight="900" fill="#111827" text-anchor="middle">SVA</text>'
-            '<text x="90" y="112" font-family="sans-serif" font-size="10" font-weight="800" fill="#111827" text-anchor="middle" letter-spacing="1.5">PERSONA AI</text>'
+            '<svg xmlns="http://w3.org" width="190" height="190" viewBox="0 0 190 190">'
+            '<g transform="rotate(-25 95 95)" opacity="0.06">'
+            '<text x="95" y="92" font-family="sans-serif" font-size="22" font-weight="900" fill="#eab308" text-anchor="middle">SVA</text>'
+            '<text x="95" y="116" font-family="sans-serif" font-size="10" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1.5">PERSONA AI</text>'
             '</g></svg>'
         )
     encoded_svg = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
@@ -38,17 +38,13 @@ def get_sliding_bg_html():
     <style>
     @keyframes svaDiagonalSlide {{
         0% {{ background-position: 0px 0px; }}
-        100% {{ background-position: 360px 360px; }}
+        100% {{ background-position: 380px 380px; }}
     }}
     [data-testid="stAppViewContainer"] {{
-        background-color: #f8fafc;
         background-image: url("data:image/svg+xml;base64,{encoded_svg}");
         background-repeat: repeat;
-        background-size: 180px 180px;
-        animation: svaDiagonalSlide 18s linear infinite;
-    }}
-    [data-testid="stHeader"] {{
-        background: transparent !important;
+        background-size: 190px 190px;
+        animation: svaDiagonalSlide 20s linear infinite;
     }}
     </style>
     """
@@ -66,14 +62,14 @@ CSS_STYLES = """
         align-items: center;
         justify-content: space-between;
         margin-bottom: 14px;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
     }
     .sva-card {
         background: #ffffff;
         border: 2px solid #111827;
         border-radius: 14px;
         overflow: hidden;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.10);
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
         font-family: 'Segoe UI', sans-serif;
     }
     .sva-card-top {
