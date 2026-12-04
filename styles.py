@@ -2,122 +2,158 @@ import base64
 import io
 import os
 
-CSS_STYLES = """
-<style>
-[data-testid="stCameraInput"] { width: 100% !important; }
-[data-testid="stCameraInput"] video, [data-testid="stCameraInput"] img {
-    width: 100% !important; max-height: 68vh !important;
-    object-fit: cover; border-radius: 12px; border: 2px solid #111827;
-}
-.bio-card {
-    background: #ffffff; color: #111827; border: 2px solid #111827;
-    border-radius: 12px; padding: 22px; box-shadow: 6px 6px 0px #111827;
-    font-family: 'Inter', -apple-system, sans-serif;
-}
-.bio-top {
-    display: flex; justify-content: space-between; align-items: center;
-    border-bottom: 2px solid #111827; padding-bottom: 12px; margin-bottom: 14px; gap: 12px;
-}
-.school-brand { display: flex; align-items: center; gap: 12px; }
-.bio-title { font-weight: 800; font-size: 16px; letter-spacing: 0.5px; text-transform: uppercase; color: #111827; line-height: 1.2; }
-.bio-subtitle { font-family: 'Courier New', monospace; font-size: 11px; color: #4b5563; }
-.bio-tag { background: #111827; color: #ffffff; font-family: 'Courier New', monospace; font-size: 12px; padding: 5px 10px; border-radius: 4px; font-weight: bold; white-space: nowrap; }
-.assumption-banner { background: #f3f4f6; border: 1px dashed #6b7280; color: #374151; font-family: 'Courier New', monospace; font-size: 11px; font-weight: 700; text-align: center; padding: 6px 10px; border-radius: 6px; margin-bottom: 16px; }
-.bio-body { display: flex; gap: 20px; align-items: flex-start; }
-.bio-photo {
-    width: 145px; height: 165px; object-fit: cover; border: 2px solid #111827;
-    border-radius: 8px; background: #f3f4f6; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; font-family: 'Courier New', monospace;
-    font-size: 12px; color: #4b5563; text-align: center; flex-shrink: 0;
-}
-.bio-name { font-size: 21px; font-weight: 800; color: #111827; margin: 0 0 8px 0; line-height: 1.2; }
-.bio-specs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-family: 'Courier New', monospace; font-size: 12px; }
-.spec-box { border: 1px solid #d1d5db; background: #f9fafb; padding: 4px 8px; border-radius: 4px; }
-.metric-item { margin-bottom: 11px; }
-.metric-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
-.metric-track { width: 100%; height: 11px; background: #e5e7eb; border: 1px solid #111827; border-radius: 3px; overflow: hidden; }
-.metric-fill { height: 100%; background: #111827; }
-.metric-fill-health { height: 100%; background: #16a34a; }
-.bio-alert { margin-top: 14px; background: #fefce8; border: 1.5px solid #ca8a04; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #854d0e; }
-.bio-footer { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5e7eb; display: flex; justify-content: space-between; font-family: 'Courier New', monospace; font-size: 11px; color: #6b7280; }
-</style>
-"""
-
-def _get_logo(size=54):
+def _get_logo_b64():
     for fn in ["school_logo.png", "school_logo.jpg", "school_logo.jpeg"]:
         if os.path.exists(fn):
             with open(fn, "rb") as f:
-                b64 = base64.b64encode(f.read()).decode("utf-8")
-            ext = "png" if fn.endswith("png") else "jpeg"
-            return f'<img src="data:image/{ext};base64,{b64}" style="width:{size}px;height:{size}px;object-fit:contain;border-radius:12px;border:2px solid #111827;background:#fff;padding:4px;flex-shrink:0;" />'
-    return f'<div style="width:{size}px;height:{size}px;background:#111827;color:#fff;font-weight:900;font-size:{int(size*0.32)}px;display:flex;align-items:center;justify-content:center;border-radius:12px;flex-shrink:0;">SVA</div>'
+                return base64.b64encode(f.read()).decode("utf-8")
+    return ""
+
+def _get_logo(size=54):
+    b64 = _get_logo_b64()
+    if b64:
+        return f'<img src="data:image/png;base64,{b64}" style="width:{size}px;height:{size}px;border-radius:50%;object-fit:cover;border:2px solid #eab308;background:#fff;">'
+    return f'<div style="width:{size}px;height:{size}px;border-radius:50%;background:#111827;color:#eab308;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;border:2px solid #eab308;">SVA</div>'
+
+def get_sliding_bg_html():
+    b64 = _get_logo_b64()
+    if b64:
+        svg = (
+            f'<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 180 180">'
+            f'<g transform="rotate(-25 90 90)" opacity="0.065">'
+            f'<image href="data:image/png;base64,{b64}" x="52" y="34" width="76" height="76"/>'
+            f'<text x="90" y="132" font-family="sans-serif" font-size="11" font-weight="900" fill="#111827" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
+            f'</g></svg>'
+        )
+    else:
+        svg = (
+            '<svg xmlns="http://w3.org" width="180" height="180" viewBox="0 0 180 180">'
+            '<g transform="rotate(-25 90 90)" opacity="0.065">'
+            '<text x="90" y="88" font-family="sans-serif" font-size="22" font-weight="900" fill="#111827" text-anchor="middle">SVA</text>'
+            '<text x="90" y="112" font-family="sans-serif" font-size="10" font-weight="800" fill="#111827" text-anchor="middle" letter-spacing="1.5">PERSONA AI</text>'
+            '</g></svg>'
+        )
+    encoded_svg = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
+    return f"""
+    <style>
+    @keyframes svaDiagonalSlide {{
+        0% {{ background-position: 0px 0px; }}
+        100% {{ background-position: 360px 360px; }}
+    }}
+    [data-testid="stAppViewContainer"] {{
+        background-color: #f8fafc;
+        background-image: url("data:image/svg+xml;base64,{encoded_svg}");
+        background-repeat: repeat;
+        background-size: 180px 180px;
+        animation: svaDiagonalSlide 18s linear infinite;
+    }}
+    [data-testid="stHeader"] {{
+        background: transparent !important;
+    }}
+    </style>
+    """
+
+CSS_STYLES = """
+<style>
+    .block-container { padding-top: 1.4rem !important; max-width: 1220px; }
+    .sva-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        border-bottom: 4px solid #eab308;
+        border-radius: 12px;
+        padding: 14px 20px;
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    }
+    .sva-card {
+        background: #ffffff;
+        border: 2px solid #111827;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.10);
+        font-family: 'Segoe UI', sans-serif;
+    }
+    .sva-card-top {
+        background: #111827;
+        border-bottom: 3px solid #eab308;
+        color: #ffffff;
+        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+</style>
+"""
 
 def get_front_banner_html():
-    logo = _get_logo(96)
+    logo = _get_logo(52)
     return f"""
-    <div style="display:flex;align-items:center;gap:22px;padding:18px 24px;background:#ffffff;border:2.5px solid #111827;border-radius:14px;box-shadow:6px 6px 0px #111827;margin-bottom:18px;">
-        {logo}
-        <div>
-            <div style="font-size:17px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#111827;margin-bottom:4px;">
-                SHRI VAISHNAV ACADEMY, INDORE
-            </div>
-            <div style="font-size:40px;font-weight:900;color:#111827;line-height:1.05;letter-spacing:-0.5px;">
-                Persona AI
-                <span style="font-size:16px;font-weight:800;background:#111827;color:#ffffff;padding:5px 14px;border-radius:8px;vertical-align:middle;margin-left:10px;letter-spacing:0.3px;">By Shubham Joshi</span>
-            </div>
-            <div style="font-family:'Courier New',monospace;font-size:13px;font-weight:700;color:#4b5563;margin-top:6px;">
-                MULTIMODAL FIRST-IMPRESSION &amp; HUMAN-CALIBRATED AI TWIN LAB
+    <div class="sva-banner">
+        <div style="display:flex;align-items:center;gap:14px;">
+            {logo}
+            <div>
+                <div style="font-size:19px;font-weight:900;letter-spacing:0.6px;">PERSONA AI &bull; MULTIMODAL DIGITAL TWIN</div>
+                <div style="font-size:12px;color:#facc15;font-weight:700;">SHRI VAISHNAV ACADEMY, INDORE &bull; CREATED BY SHUBHAM JOSHI</div>
             </div>
         </div>
+        <span style="background:#eab308;color:#111827;font-weight:900;font-size:11px;padding:5px 10px;border-radius:6px;">EXHIBITION 2026</span>
     </div>
     """
 
-def build_card_html(p, visitor_id, voice_summary, boxed_photo):
-    logo_html = _get_logo(52)
-    photo_html = '<div class="bio-photo"><span>[CAM_CAPTURE]</span><span style="font-size:10px;margin-top:4px;">NO PHOTO</span></div>'
-    if boxed_photo is not None:
+def build_card_html(p, vid, voice_tag, photo_img):
+    logo = _get_logo(38)
+    photo_html = ""
+    if photo_img is not None:
+        t = photo_img.copy()
+        t.thumbnail((220, 240))
         buf = io.BytesIO()
-        boxed_photo.convert("RGB").save(buf, format="JPEG")
-        img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-        photo_html = f'<img src="data:image/jpeg;base64,{img_b64}" class="bio-photo" />'
+        t.convert("RGB").save(buf, format="JPEG", quality=85)
+        b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+        photo_html = f'<img src="data:image/jpeg;base64,{b64}" style="width:125px;height:145px;object-fit:cover;border-radius:10px;border:2px solid #111827;">'
 
     return f"""
-    <div class="bio-card">
-        <div class="bio-top">
-            <div class="school-brand">
-                {logo_html}
+    <div class="sva-card">
+        <div class="sva-card-top">
+            <div style="display:flex;align-items:center;gap:10px;">
+                {logo}
                 <div>
-                    <div class="bio-title">SHRI VAISHNAV ACADEMY</div>
-                    <div class="bio-subtitle">AI BEHAVIORAL &amp; VISION EXHIBITION</div>
+                    <div style="font-weight:900;font-size:13px;">SHRI VAISHNAV ACADEMY, INDORE</div>
+                    <div style="font-size:10px;color:#facc15;font-family:monospace;">OFFICIAL BIOMETRIC AI DOSSIER</div>
                 </div>
             </div>
-            <span class="bio-tag">{visitor_id}</span>
+            <div style="font-family:monospace;font-size:12px;font-weight:800;background:#1f2937;padding:4px 8px;border-radius:6px;">{vid}</div>
         </div>
-        <div class="assumption-banner">NOTICE: INITIAL AI ASSUMPTION ONLY &mdash; AWAITING HUMAN CALIBRATION</div>
-        <div class="bio-body">
+        <div style="padding:16px;display:flex;gap:16px;align-items:center;background:#ffffff;">
             {photo_html}
             <div style="flex:1;">
-                <div class="bio-name">{p.initial_vibe}</div>
-                <div class="bio-specs">
-                    <span class="spec-box">AGE: <b>{p.age_range}</b></span>
-                    <span class="spec-box">GENDER: <b>{p.gender.upper()}</b></span>
-                    <span class="spec-box">VOICE: <b>{voice_summary}</b></span>
+                <div style="font-size:11px;font-weight:800;color:#b45309;letter-spacing:0.8px;">DETECTED PERSONA VIBE</div>
+                <div style="font-size:21px;font-weight:900;color:#111827;margin-bottom:6px;">{p.initial_vibe.upper()}</div>
+                <div style="font-size:12px;color:#374151;margin-bottom:10px;"><b>Est. Age:</b> {p.age_range} &nbsp;|&nbsp; <b>Voice:</b> {voice_tag}</div>
+                <div style="display:flex;gap:8px;margin-bottom:10px;">
+                    <div style="flex:1;background:#eff6ff;padding:6px 8px;border-radius:8px;text-align:center;">
+                        <div style="font-size:10px;font-weight:800;color:#1d4ed8;">STUDY</div>
+                        <div style="font-size:16px;font-weight:900;color:#1e3a8a;">{p.study_stat}%</div>
+                    </div>
+                    <div style="flex:1;background:#fefce8;padding:6px 8px;border-radius:8px;text-align:center;">
+                        <div style="font-size:10px;font-weight:800;color:#a16207;">DISCIPLINE</div>
+                        <div style="font-size:16px;font-weight:900;color:#713f12;">{p.discipline_stat}%</div>
+                    </div>
+                    <div style="flex:1;background:#f0fdf4;padding:6px 8px;border-radius:8px;text-align:center;">
+                        <div style="font-size:10px;font-weight:800;color:#15803d;">VITALITY</div>
+                        <div style="font-size:16px;font-weight:900;color:#14532d;">{p.health_score}%</div>
+                    </div>
                 </div>
-                <div class="metric-item">
-                    <div class="metric-head"><span>OVERALL ACADEMIC</span><span>BETTER THAN {p.study_stat}%</span></div>
-                    <div class="metric-track"><div class="metric-fill" style="width:{p.study_stat}%;"></div></div>
-                </div>
-                <div class="metric-item">
-                    <div class="metric-head"><span>DISCIPLINE INDEX</span><span>HIGHER THAN {p.discipline_stat}%</span></div>
-                    <div class="metric-track"><div class="metric-fill" style="width:{p.discipline_stat}%;"></div></div>
-                </div>
-                <div class="metric-item">
-                    <div class="metric-head"><span>PHYSIOLOGICAL VITALITY</span><span>{p.health_score}%</span></div>
-                    <div class="metric-track"><div class="metric-fill-health" style="width:{p.health_score}%;"></div></div>
+                <div style="font-size:12px;color:#111827;background:#f8fafc;padding:8px 10px;border-radius:8px;border-left:3px solid #eab308;">
+                    <b>AI Tip:</b> {p.health_tip}
                 </div>
             </div>
         </div>
-        <div class="bio-alert"><strong>DIAGNOSTIC NOTE:</strong> {p.health_tip}</div>
-        <div class="bio-footer"><span>VISUAL: {p.facial_notes}</span><span>TYPE: AI ASSUMPTION</span></div>
+        <div style="background:#f1f5f9;padding:8px 16px;font-size:11px;color:#475569;display:flex;justify-content:space-between;">
+            <span><b>VISUAL:</b> {p.facial_notes}</span>
+            <span><b>By Shubham Joshi</b></span>
+        </div>
     </div>
     """
