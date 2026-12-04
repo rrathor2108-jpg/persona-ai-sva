@@ -18,7 +18,7 @@ from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
-st.markdown(get_sliding_bg_html(), unsafe_allow_html=True)
+components.html(get_sliding_bg_html(), height=0, width=0)
 
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
 SECRET_GROQ = st.secrets.get("GROQ_API_KEY", "") if hasattr(st, "secrets") else ""
