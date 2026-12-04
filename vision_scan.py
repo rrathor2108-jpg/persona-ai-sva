@@ -28,10 +28,16 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     start_t = time.time()
     err_msg = ""
     if visitor_friendly:
-        score_rule = "Keep all stats positive and encouraging: assign genuinely distinct integers between 68 and 98."
+        score_rule = (
+            "Analyze the real visual cues accurately (tiredness, posture, focus, smile, glasses) and map them realistically across 68 to 98: "
+            "sleepy/slouching = 68-74, neutral/casual = 76-84, alert/smiling/sharp = 87-97. Never repeat identical numbers across stats."
+        )
         range_hint = "68-98"
     else:
-        score_rule = "Be brutally honest and unfiltered based on real tiredness, posture, or expression—you can give low scores down to 15-35% if someone looks sleepy, distracted, or slouched, up to 98% if sharp!"
+        score_rule = (
+            "Analyze the real visual cues with unfiltered honesty across the full 15 to 98 scale: "
+            "sleepy/half-closed eyes/slouching = 15-35, neutral/average = 50-72, alert/smiling/sharp = 82-97. Never repeat identical numbers across stats."
+        )
         range_hint = "15-98"
 
     detailed_prompt = (
