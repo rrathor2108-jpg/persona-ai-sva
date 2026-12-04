@@ -3,8 +3,9 @@ import io
 import os
 
 def _get_logo_b64():
-    for fn in ["school_logo.png", "school_logo.jpg", "school_logo.jpeg"]:
-        if os.path.exists(fn):
+    for fn in os.listdir("."):
+        low = fn.lower()
+        if "logo" in low and low.endswith((".png", ".jpg", ".jpeg", ".webp")):
             with open(fn, "rb") as f:
                 return base64.b64encode(f.read()).decode("utf-8")
     return ""
@@ -12,25 +13,28 @@ def _get_logo_b64():
 def _get_logo(size=54):
     b64 = _get_logo_b64()
     if b64:
-        return f'<img src="data:image/png;base64,{b64}" style="width:{size}px;height:{size}px;border-radius:50%;object-fit:cover;border:2px solid #eab308;background:#fff;">'
-    return f'<div style="width:{size}px;height:{size}px;border-radius:50%;background:#111827;color:#eab308;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;border:2px solid #eab308;">SVA</div>'
+        return f'<img src="data:image/png;base64,{b64}" style="width:{size}px;height:{size}px;border-radius:50%;object-fit:cover;border:2.5px solid #eab308;background:#ffffff;padding:2px;">'
+    return f'<div style="width:{size}px;height:{size}px;border-radius:50%;background:#eab308;color:#0f172a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;border:2px solid #0f172a;">SVA</div>'
 
 def get_sliding_bg_html():
     b64 = _get_logo_b64()
     if b64:
         svg = (
-            f'<svg xmlns="http://w3.org" width="190" height="190" viewBox="0 0 190 190">'
-            f'<g transform="rotate(-25 95 95)" opacity="0.06">'
-            f'<image href="data:image/png;base64,{b64}" x="57" y="36" width="76" height="76"/>'
-            f'<text x="95" y="136" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
+            f'<svg xmlns="http://w3.org" width="210" height="210" viewBox="0 0 210 210">'
+            f'<g transform="rotate(-24 105 105)" opacity="0.11">'
+            f'<image href="data:image/png;base64,{b64}" x="65" y="34" width="80" height="80"/>'
+            f'<text x="105" y="138" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
+            f'<text x="105" y="154" font-family="sans-serif" font-size="9" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1">BY SHUBHAM JOSHI</text>'
             f'</g></svg>'
         )
     else:
         svg = (
-            '<svg xmlns="http://w3.org" width="190" height="190" viewBox="0 0 190 190">'
-            '<g transform="rotate(-25 95 95)" opacity="0.06">'
-            '<text x="95" y="92" font-family="sans-serif" font-size="22" font-weight="900" fill="#eab308" text-anchor="middle">SVA</text>'
-            '<text x="95" y="116" font-family="sans-serif" font-size="10" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1.5">PERSONA AI</text>'
+            '<svg xmlns="http://w3.org" width="210" height="210" viewBox="0 0 210 210">'
+            '<g transform="rotate(-24 105 105)" opacity="0.11">'
+            '<circle cx="105" cy="74" r="34" fill="none" stroke="#eab308" stroke-width="3"/>'
+            '<text x="105" y="81" font-family="sans-serif" font-size="20" font-weight="900" fill="#eab308" text-anchor="middle">SVA</text>'
+            '<text x="105" y="132" font-family="sans-serif" font-size="11" font-weight="900" fill="#eab308" text-anchor="middle" letter-spacing="1.5">SHRI VAISHNAV ACADEMY</text>'
+            '<text x="105" y="148" font-family="sans-serif" font-size="9" font-weight="800" fill="#eab308" text-anchor="middle" letter-spacing="1">BY SHUBHAM JOSHI</text>'
             '</g></svg>'
         )
     encoded_svg = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
@@ -38,12 +42,12 @@ def get_sliding_bg_html():
     <style>
     @keyframes svaDiagonalSlide {{
         0% {{ background-position: 0px 0px; }}
-        100% {{ background-position: 380px 380px; }}
+        100% {{ background-position: 420px 420px; }}
     }}
     [data-testid="stAppViewContainer"] {{
         background-image: url("data:image/svg+xml;base64,{encoded_svg}");
         background-repeat: repeat;
-        background-size: 190px 190px;
+        background-size: 210px 210px;
         animation: svaDiagonalSlide 20s linear infinite;
     }}
     </style>
@@ -53,16 +57,29 @@ CSS_STYLES = """
 <style>
     .block-container { padding-top: 1.4rem !important; max-width: 1220px; }
     .sva-banner {
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        border-bottom: 4px solid #eab308;
+        background: #0f172a;
+        color: #ffffff;
+        border: 2px solid #eab308;
+        border-bottom: 5px solid #eab308;
         border-radius: 12px;
         padding: 14px 20px;
-        color: #ffffff;
         display: flex;
         align-items: center;
         justify-content: space-between;
         margin-bottom: 14px;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    }
+    .sva-banner-title { font-size: 19px; font-weight: 900; letter-spacing: 0.6px; color: #ffffff; }
+    .sva-banner-sub { font-size: 12.5px; font-weight: 800; color: #facc15; margin-top: 2px; }
+    @media (prefers-color-scheme: light) {
+        .sva-banner {
+            background: #ffffff;
+            color: #0f172a;
+            border: 2px solid #0f172a;
+            border-bottom: 5px solid #eab308;
+        }
+        .sva-banner-title { color: #0f172a; }
+        .sva-banner-sub { color: #92400e; }
     }
     .sva-card {
         background: #ffffff;
@@ -85,17 +102,17 @@ CSS_STYLES = """
 """
 
 def get_front_banner_html():
-    logo = _get_logo(52)
+    logo = _get_logo(54)
     return f"""
     <div class="sva-banner">
         <div style="display:flex;align-items:center;gap:14px;">
             {logo}
             <div>
-                <div style="font-size:19px;font-weight:900;letter-spacing:0.6px;">PERSONA AI &bull; MULTIMODAL DIGITAL TWIN</div>
-                <div style="font-size:12px;color:#facc15;font-weight:700;">SHRI VAISHNAV ACADEMY, INDORE &bull; CREATED BY SHUBHAM JOSHI</div>
+                <div class="sva-banner-title">PERSONA AI &bull; MULTIMODAL DIGITAL TWIN</div>
+                <div class="sva-banner-sub">SHRI VAISHNAV ACADEMY, INDORE &bull; CREATED BY SHUBHAM JOSHI</div>
             </div>
         </div>
-        <span style="background:#eab308;color:#111827;font-weight:900;font-size:11px;padding:5px 10px;border-radius:6px;">EXHIBITION 2026</span>
+        <span style="background:#eab308;color:#0f172a;font-weight:900;font-size:11px;padding:6px 11px;border-radius:6px;">EXHIBITION 2026</span>
     </div>
     """
 
