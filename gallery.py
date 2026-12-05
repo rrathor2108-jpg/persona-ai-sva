@@ -6,8 +6,8 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 from styles import build_card_html
-from booth_cache import get_confirmed_cache, lock_spot_on_profile
-from pass_qr import render_research_scoreboard
+from booth_cache import get_confirmed_cache
+from pass_qr import render_research_scoreboard, render_survey_tab as _survey_ui, render_chat_hud
 
 @st.cache_resource
 def get_scan_gallery():
@@ -38,30 +38,10 @@ def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated", voice_tag="VISUA
         gallery.pop()
 
 def render_survey_tab():
-    p = st.session_state.get("profile")
-    if p is None:
-        st.info("Run a scan in **1. AI Persona Scanner** first so we can calibrate your AI Twin!")
-        return
-    st.subheader(f"Human Calibration Survey — Visitor `{st.session_state.visitor_id}`")
-    with st.form("deep_calibration_form"):
-        c1, c2 = st.columns(2, gap="large")
-        with c1:
-            acc = st.radio("1. How accurate was the AI's guess?", ["Spot on!", "Close, missed a few details", "Way off!"])
-            role = st.selectbox("2. Visiting as:", ["Student (Shri Vaishnav Academy)", "Parent / Guardian", "Teacher / Judge", "Guest Visitor"])
-            topic = st.selectbox("3. Favorite Area:", ["AI, Coding & Future Tech", "Sports, Fitness & Athletics", "Business, Startups & Finance", "Arts, Music & Cinema", "Science & Space"])
-        with c2:
-            sleep_hrs = st.slider("4. Hours slept last night:", 3, 12, 7)
-            work_style = st.radio("5. Daily Energy Style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"])
-            goal = st.text_input("6. One 2026 Goal:", placeholder="e.g., Crack JEE, build an app, get fit...")
-            vibe = st.radio("7. AI Twin Tone:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
-        if st.form_submit_button("Save Calibration & Train AI Twin", type="primary", use_container_width=True):
-            st.session_state.survey_data = {"accuracy": acc, "role": role, "topic": topic, "sleep_hours": f"{sleep_hrs} hrs", "work_style": work_style, "goal_2026": goal.strip() or "Level up", "vibe": vibe}
-            save_scan_to_gallery(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc, voice_tag=st.session_state.voice_summary, sleep_hrs=sleep_hrs)
-            if acc == "Spot on!":
-                lock_spot_on_profile(st.session_state.visitor_photo, p, st.session_state.visitor_id)
-            st.session_state.messages = [{"role": "assistant", "content": f"Calibrated! You're a {role} into {topic} running on {sleep_hrs}h of sleep—switch back to Tab 1 to chat with me!"}]
-            st.session_state.step = "chat"
-            st.success("Saved! " + ("Profile locked ('Spot on!') — future scans by you use 0 API quota!" if acc == "Spot on!" else "Switch to Tab 1 to chat!"))
+    _survey_ui(save_scan_to_gallery, get_scan_gallery())
+
+def render_chat_panel(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
+    render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn)
 
 def render_gallery_tab(is_admin=False):
     gallery, feedbacks = get_scan_gallery(), get_feedback_list()
@@ -123,32 +103,6 @@ def render_gallery_tab(is_admin=False):
             st.markdown("**Recent Visitor Reviews:**")
             for fb in feedbacks:
                 st.caption(f"{fb['stars']} **{fb['name']}**: {fb['comment']}")
-
-def render_chat_panel(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
-    from chat_logic import get_reply
-    with st.container(border=True):
-        st.subheader("Persona AI — Live Twin HUD")
-        st.caption("Tip: Complete **Tab 2 (Calibration Survey)** to train your AI Twin on your real traits!")
-        with st.container(height=270):
-            for m in st.session_state.messages:
-                with st.chat_message(m["role"]):
-                    st.write(m["content"])
-        if tts_enabled and st.session_state.messages[-1]["role"] == "assistant":
-            speak_fn(st.session_state.messages[-1]["content"])
-        c1, c2, c3 = st.columns(3)
-        clicked = None
-        if c1.button("Roast my scan", use_container_width=True):
-            clicked = "Roast my scan!"
-        if c2.button("Study hack", use_container_width=True):
-            clicked = "Give me a study hack"
-        if c3.button("Predict future", use_container_width=True):
-            clicked = "Predict my future"
-        final_in = clicked or st.chat_input("Or type a question...")
-        if final_in:
-            st.session_state.messages.append({"role": "user", "content": final_in})
-            reply = get_reply(final_in, p, st.session_state.survey_data, instant_chat, groq_key, api_key, st.session_state.messages)
-            st.session_state.messages.append({"role": "assistant", "content": reply})
-            st.rerun()
 
 def analyze_voice(audio_bytes):
     try:
