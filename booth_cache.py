@@ -153,27 +153,17 @@ def render_admin_booth_cam(booth):
             const box = d.querySelector('[data-testid="stCameraInput"]');
             if (!box) return;
             const takeBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /take photo/i.test(b.innerText));
-            if (takeBtn) takeBtn.click();
+            if (takeBtn) { takeBtn.click(); takeBtn.blur(); }
         }
         function resumeStream() {
             d.keepCapturedPhoto = false;
             const box = d.querySelector('[data-testid="stCameraInput"]');
             if (!box) return;
             const clearBtn = Array.from(box.querySelectorAll('button')).find(b => !b.disabled && /clear photo/i.test(b.innerText));
-            if (clearBtn) clearBtn.click();
+            if (clearBtn) { clearBtn.click(); clearBtn.blur(); }
         }
         document.getElementById("lockSnapBtn").onclick = lockForScan;
         document.getElementById("resumeLiveBtn").onclick = resumeStream;
-
-        if (!d.lockSpaceBound) {
-            d.lockSpaceBound = true;
-            d.addEventListener("keydown", (e) => {
-                if (e.code === "Space" && !["INPUT", "TEXTAREA"].includes(d.activeElement.tagName)) {
-                    e.preventDefault();
-                    lockForScan();
-                }
-            });
-        }
 
         if (d.autoPulse) clearInterval(d.autoPulse);
         d.autoPulse = setInterval(() => {
@@ -199,14 +189,50 @@ def render_voice_widget():
     st.markdown("**Optional Voice Check (2 sec)**")
     audio_buffer = st.audio_input("Say 'Hello!'")
     components.html(
-        '<button id="recBtn" type="button" style="width:100%;padding:10px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">🎙️ Record / Stop Voice (or Press R)</button>'
-        '<script>const d=window.parent.document;if(!d.sb){d.sb=1;d.addEventListener("keydown",e=>{if(e.code==="Space"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){const b=d.querySelector(\'[data-testid="stCameraInput"] button\');if(b&&!b.disabled){e.preventDefault();b.click();}}});}'
-        'function t(){const b=d.querySelector(\'[data-testid="stAudioInput"]\');if(!b)return;const bs=Array.from(b.querySelectorAll("button")).filter(x=>!x.disabled);if(!bs.length)return;const g=bs.find(x=>/record|stop|start/i.test(x.getAttribute("aria-label")||x.innerText))||bs[bs.length-1];g.click();}'
-        'document.getElementById("recBtn").onclick=t;if(!d.rK){d.rK=1;d.addEventListener("keydown",e=>{if(e.code==="KeyR"&&!["INPUT","TEXTAREA"].includes(d.activeElement.tagName)){e.preventDefault();t();}});}</script>',
+        '''
+        <button id="recBtn" type="button" style="width:100%;padding:10px;background:#111827;color:#fff;font-weight:700;border:none;border-radius:8px;cursor:pointer;font-family:sans-serif;">
+            🎙️ Record / Stop Voice (or Press R)
+        </button>
+        <script>
+        const d = window.parent.document;
+        function clickCam() {
+            d.keepCapturedPhoto = true;
+            const box = d.querySelector('[data-testid="stCameraInput"]');
+            if (!box) return;
+            const btn = Array.from(box.querySelectorAll("button")).find(b => !b.disabled);
+            if (btn) { btn.click(); btn.blur(); }
+        }
+        function clickMic() {
+            const box = d.querySelector('[data-testid="stAudioInput"]');
+            if (!box) return;
+            const btns = Array.from(box.querySelectorAll("button")).filter(b => !b.disabled);
+            if (!btns.length) return;
+            const target = btns.find(b => /record|stop|start/i.test(b.getAttribute("aria-label") || b.innerText)) || btns[btns.length - 1];
+            target.click();
+            target.blur();
+        }
+        document.getElementById("recBtn").onclick = () => { clickMic(); document.getElementById("recBtn").blur(); };
+
+        if (d.svaKeyHandler) d.removeEventListener("keydown", d.svaKeyHandler, true);
+        d.svaKeyHandler = function(e) {
+            const tag = (d.activeElement && d.activeElement.tagName) || "";
+            if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+            if (e.code === "Space") {
+                e.preventDefault();
+                e.stopPropagation();
+                clickCam();
+            } else if (e.code === "KeyR") {
+                e.preventDefault();
+                e.stopPropagation();
+                clickMic();
+            }
+        };
+        d.addEventListener("keydown", d.svaKeyHandler, true);
+        </script>
+        ''',
         height=46,
-        width=0,
     )
-    st.info("Press **Spacebar** to lock visitor photo & **R** anytime for voice.")
+    st.info("Press **Spacebar** for photo & **R** anytime to start/stop or re-record voice.")
     return audio_buffer
 
 @st.fragment(run_every=3)
