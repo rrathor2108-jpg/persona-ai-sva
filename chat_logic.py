@@ -21,19 +21,21 @@ def get_reply(user_msg, p, survey_data, offline_instant, groq_key, gemini_key, h
         f"Reply in 2 punchy, engaging sentences tailored to their real survey answers."
     )
 
+    err_note = ""
     q_keys = [k.strip() for k in groq_key.split(",") if k.strip()]
     random.shuffle(q_keys)
     for q_k in q_keys:
-        try:
-            g = Groq(api_key=q_k, timeout=10.0, max_retries=0)
-            models = [m.id for m in g.models.list().data if not any(b in m.id.lower() for b in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
-            models.sort(key=lambda x: 0 if "70b" in x or "120b" in x else 1)
-            chosen = next(iter(models), "llama-3.3-70b-versatile")
-            msgs = [{"role": "system", "content": sys_prompt}] + [{"role": m["role"], "content": m["content"]} for m in history[-6:]]
-            res = g.chat.completions.create(model=chosen, messages=msgs, temperature=0.8, max_tokens=160)
-            return next(iter(res.choices)).message.content.strip()
-        except Exception:
-            continue
+        for model_id in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
+            try:
+                g = Groq(api_key=q_k, timeout=12.0, max_retries=0)
+                msgs = [{"role": "system", "content": sys_prompt}] + [{"role": m["role"], "content": m["content"]} for m in history[-6:]]
+                res = g.chat.completions.create(model=model_id, messages=msgs, temperature=0.8, max_tokens=160)
+                reply_txt = next(iter(res.choices)).message.content.strip()
+                if reply_txt:
+                    return reply_txt
+            except Exception as e:
+                err_note = str(e)[:60]
+                continue
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
     random.shuffle(g_keys)
@@ -45,8 +47,10 @@ def get_reply(user_msg, p, survey_data, offline_instant, groq_key, gemini_key, h
                 contents=f"{sys_prompt}\nUser: {user_msg}",
                 config=types.GenerateContentConfig(temperature=0.8, max_output_tokens=160)
             )
-            return res.text.strip()
-        except Exception:
+            if res.text:
+                return res.text.strip()
+        except Exception as e:
+            err_note = str(e)[:60]
             continue
 
-    return f"({p.initial_vibe} Twin): {p.health_tip} Ask me anything else about your scan!"
+    return f"({p.initial_vibe} Twin): {p.health_tip} (Note: Check Groq/Gemini key in Secrets if offline — {err_note})"
