@@ -14,6 +14,7 @@ from pydantic import BaseModel
 CAL_FILE = os.path.join(tempfile.gettempdir(), "sva_calibration_lessons.json")
 
 class VisitorProfile(BaseModel):
+    human_detected: bool = True
     age_range: str = "18-24"
     gender: str = "Visitor"
     study_stat: int = 84
@@ -70,13 +71,15 @@ def _push_lessons_to_github(lessons):
 def record_ai_training_feedback(p, telemetry, survey_dict):
     lessons = get_calibration_lessons()
     acc = survey_dict.get("accuracy", "")
+    g_real = survey_dict.get("gender", "")
     role = survey_dict.get("role", "Visitor")
+    mood = survey_dict.get("real_mood", "")
+    cues = survey_dict.get("visual_cues", "")
+    corr = survey_dict.get("correction", "")
     sleep = survey_dict.get("sleep_hours", "7 hrs")
-    style = survey_dict.get("work_style", "")
-    topic = survey_dict.get("topic", "")
     lesson = (
-        f"Visual({telemetry}) -> AI guessed '{p.initial_vibe}' (Vitality {p.health_score}%, Study {p.study_stat}%). "
-        f"Human Verdict: '{acc}' (Real Role: {role}, Sleep: {sleep}, Style: {style}, Interest: {topic})."
+        f"Visual({telemetry}) -> AI guessed '{p.initial_vibe}' ({p.gender}, {p.age_range}, Vitality {p.health_score}%). "
+        f"Verdict: '{acc}' | Real: {g_real}, {role}, Mood={mood}, Cues={cues}, Sleep={sleep}, Note={corr}."
     )
     lessons.insert(0, lesson)
     del lessons[30:]
@@ -122,10 +125,11 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}"
+        f"0. HUMAN CHECK FIRST: Is a real human face clearly visible? If the photo shows an object (such as a PC mouse, phone, bottle, wall, or empty chair) instead of a human face, set human_detected=false and identify the object in facial_notes.\n"
         f"1. Inspect this exact person's real face: eye openness, smile vs serious expression, glasses, uniform/attire, hair, and posture ({telemetry}).\n"
         f"2. {score_rule}\n"
         f"3. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip—give a specific, fresh, creative micro-habit tied to what you actually see.\n"
-        f'Return ONLY valid JSON: {{"age_range":"<exact range like 15-17 or 38-44>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip with zero sleep/water cliches>","facial_notes":"<specific visual details seen>","initial_vibe":"<unique 2-word persona>"}}'
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<exact range like 15-17 or 38-44>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip with zero sleep/water cliches>","facial_notes":"<specific visual details or object name>","initial_vibe":"<unique 2-word persona>"}}'
     )
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
