@@ -25,32 +25,43 @@ def get_reply(user_msg, p, survey_data, offline_instant, groq_key, gemini_key, h
     q_keys = [k.strip() for k in groq_key.split(",") if k.strip()]
     random.shuffle(q_keys)
     for q_k in q_keys:
-        for model_id in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]:
-            try:
-                g = Groq(api_key=q_k, timeout=12.0, max_retries=0)
-                msgs = [{"role": "system", "content": sys_prompt}] + [{"role": m["role"], "content": m["content"]} for m in history[-6:]]
-                res = g.chat.completions.create(model=model_id, messages=msgs, temperature=0.8, max_tokens=160)
-                reply_txt = next(iter(res.choices)).message.content.strip()
-                if reply_txt:
-                    return reply_txt
-            except Exception as e:
-                err_note = str(e)[:60]
-                continue
+        try:
+            g = Groq(api_key=q_k, timeout=12.0, max_retries=0)
+            models = [m.id for m in g.models.list().data if not any(b in m.id.lower() for b in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
+            models.sort(key=lambda x: 0 if "70b" in x or "8b" in x else 1)
+            for m_id in models[:2]:
+                try:
+                    msgs = [{"role": "system", "content": sys_prompt}] + [{"role": m["role"], "content": m["content"]} for m in history[-6:]]
+                    res = g.chat.completions.create(model=m_id, messages=msgs, temperature=0.8, max_tokens=160)
+                    reply_txt = next(iter(res.choices)).message.content.strip()
+                    if reply_txt:
+                        return reply_txt
+                except Exception as e:
+                    err_note = f"Groq({m_id}): {str(e)[:45]}"
+        except Exception as e:
+            err_note = f"GroqInit: {str(e)[:45]}"
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
     random.shuffle(g_keys)
     for g_k in g_keys:
         try:
             client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=10000))
-            res = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=f"{sys_prompt}\nUser: {user_msg}",
-                config=types.GenerateContentConfig(temperature=0.8, max_output_tokens=160)
-            )
-            if res.text:
-                return res.text.strip()
+            g_models = [
+                m.name.replace("models/", "") for m in client.models.list()
+                if "flash" in m.name and not any(b in m.name for b in ["omni", "tts", "image", "audio", "thinking"])
+            ]
+            for m_name in g_models[:2]:
+                try:
+                    res = client.models.generate_content(
+                        model=m_name,
+                        contents=f"{sys_prompt}\nUser: {user_msg}",
+                        config=types.GenerateContentConfig(temperature=0.8, max_output_tokens=160)
+                    )
+                    if res.text:
+                        return res.text.strip()
+                except Exception as e:
+                    err_note = f"Gem({m_name}): {str(e)[:45]}"
         except Exception as e:
-            err_note = str(e)[:60]
-            continue
+            err_note = f"GemInit: {str(e)[:45]}"
 
-    return f"({p.initial_vibe} Twin): {p.health_tip} (Note: Check Groq/Gemini key in Secrets if offline — {err_note})"
+    return f"({p.initial_vibe} Twin): {p.health_tip} ({err_note})"
