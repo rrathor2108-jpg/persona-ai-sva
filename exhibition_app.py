@@ -146,8 +146,11 @@ with tab_scan:
                             if not api_key.strip() and not groq_key.strip():
                                 st.error("No API keys found! Add them in Streamlit Cloud Secrets.")
                                 st.stop()
-                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
+                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: human_detected, age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
                             st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key, visitor_friendly=visitor_friendly)
+                    if not getattr(st.session_state.profile, "human_detected", True):
+                        st.warning(f"🤖 **No Human Face Detected!** ({st.session_state.profile.facial_notes}) — Nice try, step in front of the camera for a real scan!")
+                        st.stop()
                     save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img, voice_tag=tag)
                     st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to personalize me, or ask me anything right now!"}]
                     st.session_state.step = "chat"
