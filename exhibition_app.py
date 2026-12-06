@@ -7,13 +7,9 @@ from vision_scan import VisitorProfile, run_vision_scan
 from booth_cache import (
     get_confirmed_cache, sync_booth_state, set_latest_capture,
     get_live_booth_pil, render_live_exhibition_feed,
-    find_spot_on_match, render_admin_booth_cam, render_voice_widget,
-    watch_public_status
+    find_spot_on_match, render_admin_booth_cam, render_voice_widget, watch_public_status
 )
-from gallery import (
-    get_scan_gallery, save_scan_to_gallery, render_survey_tab,
-    render_gallery_tab, analyze_voice, render_chat_panel
-)
+from gallery import get_scan_gallery, save_scan_to_gallery, render_survey_tab, render_gallery_tab, analyze_voice, render_chat_panel
 from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy", layout="wide")
@@ -27,32 +23,19 @@ PUBLIC_URL = st.secrets.get("APP_URL", "https://streamlit.app") if hasattr(st, "
 st.session_state["public_app_url"] = PUBLIC_URL
 booth = sync_booth_state(save=False)
 
-defaults = {
-    "step": "scan", "profile": None, "visitor_photo": None,
-    "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}",
-    "messages": [], "survey_data": {}, "last_spoken": ""
-}
-for k, v in defaults.items():
+for k, v in {"step": "scan", "profile": None, "visitor_photo": None, "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}", "messages": [], "survey_data": {}, "last_spoken": ""}.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
 def reset_visitor():
-    st.session_state.step = "scan"
-    st.session_state.profile = None
-    st.session_state.visitor_photo = None
-    st.session_state.voice_summary = "BALANCED"
-    st.session_state.visitor_id = f"SVA-{random.randint(1000, 9999)}"
-    st.session_state.messages = []
-    st.session_state.survey_data = {}
-    st.session_state.last_spoken = ""
+    st.session_state.update({"step": "scan", "profile": None, "visitor_photo": None, "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}", "messages": [], "survey_data": {}, "last_spoken": ""})
 
 def speak_tts(text):
     if not text or text == st.session_state.last_spoken:
         return
     st.session_state.last_spoken = text
     clean = text.replace('"', '\\"').replace("\n", " ")
-    js = f'<script>window.parent.speechSynthesis.cancel();const m=new SpeechSynthesisUtterance("{clean}");m.rate=1.15;window.parent.speechSynthesis.speak(m);</script>'
-    components.html(js, height=0, width=0)
+    components.html(f'<script>window.parent.speechSynthesis.cancel();const m=new SpeechSynthesisUtterance("{clean}");m.rate=1.15;window.parent.speechSynthesis.speak(m);</script>', height=0, width=0)
 
 with st.sidebar:
     st.header("Persona AI")
@@ -89,46 +72,47 @@ with top_r:
 
 if handle_qr_pass_landing(get_scan_gallery()):
     st.stop()
-
 if not is_admin:
     watch_public_status(booth["maintenance"], booth["broadcast_live"])
-
 if booth["maintenance"] and not is_admin:
     st.warning("🛠️ **Exhibition Booth Temporarily Paused (Maintenance Mode)**")
     st.info("Persona AI is currently recharging at **Shri Vaishnav Academy, Indore**. Check back soon!")
     render_gallery_tab(is_admin)
     st.stop()
 
-tab_scan, tab_survey, tab_gallery = st.tabs([
-    "1. AI Persona Scanner", "2. Calibration Survey",
-    f"3. Previous Scans & Feedback ({len(get_scan_gallery())})"
-])
+tab_scan, tab_survey, tab_gallery = st.tabs(["1. AI Persona Scanner", "2. Calibration Survey", f"3. Previous Scans & Feedback ({len(get_scan_gallery())})"])
 
 with tab_scan:
     if st.session_state.step == "scan":
         col1, col2 = st.columns([2.2, 1], gap="large")
         with col1:
-            if is_admin:
-                cam_mode = st.radio("Select Image Source (Admin Booth):", ["Live Camera Feed", "Local Photo Upload"], horizontal=True)
-                img_buffer = render_admin_booth_cam(booth) if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a portrait photo", type=["jpg", "jpeg", "png", "webp"])
-                if cam_mode != "Live Camera Feed" and img_buffer:
-                    st.image(img_buffer, width=320)
-            elif booth["broadcast_live"]:
+            if not is_admin and booth["broadcast_live"]:
                 render_live_exhibition_feed()
                 img_buffer = "LIVE_BOOTH_FEED"
             else:
-                cam_mode = st.radio("Select Image Source:", ["Live Camera Feed", "Local Photo Upload"], horizontal=True)
-                img_buffer = st.camera_input("Align your face and click Take Photo") if cam_mode == "Live Camera Feed" else st.file_uploader("Upload a selfie", type=["jpg", "jpeg", "png", "webp"])
-                if cam_mode != "Live Camera Feed" and img_buffer:
-                    st.image(img_buffer, width=320)
+                cam_mode = st.radio("Select Scan Mode:", ["Live Camera Feed", "Local Photo Upload", "Voice-Only Blind Guess"], horizontal=True)
+                if cam_mode == "Voice-Only Blind Guess":
+                    st.info("🎙️ **Voice-Only Blind Mode:** Record 2 seconds of speech on the right and press **Enter** — AI will guess your persona purely from vocal pitch & energy!")
+                    img_buffer = "VOICE_ONLY"
+                elif cam_mode == "Live Camera Feed":
+                    img_buffer = render_admin_booth_cam(booth) if is_admin else st.camera_input("Align your face and click Take Photo")
+                else:
+                    img_buffer = st.file_uploader("Upload a photo", type=["jpg", "jpeg", "png", "webp"])
+                    if img_buffer:
+                        st.image(img_buffer, width=320)
         with col2:
             audio_buffer = render_voice_widget()
             if st.button("Analyze & Generate Pass", type="primary", use_container_width=True):
-                raw_img = get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None)
-                if raw_img is None and not mock_scan:
+                is_voice_only = (img_buffer == "VOICE_ONLY")
+                if is_voice_only and not audio_buffer and not mock_scan:
+                    st.warning("Press R to record your voice first for Voice-Only Blind Guess!")
+                    st.stop()
+                raw_img = None if is_voice_only else (get_live_booth_pil() if img_buffer == "LIVE_BOOTH_FEED" else (Image.open(img_buffer) if img_buffer else None))
+                if raw_img is None and not is_voice_only and not mock_scan:
                     st.warning("Please take/upload a photo first!")
                 else:
-                    set_latest_capture(raw_img, is_official_scan=True)
+                    if raw_img is not None:
+                        set_latest_capture(raw_img, is_official_scan=True)
                     small_img = raw_img.copy() if raw_img else None
                     if small_img:
                         small_img.thumbnail((320, 320))
@@ -136,35 +120,34 @@ with tab_scan:
                     st.session_state.visitor_photo = raw_img
                     st.session_state.voice_summary = tag
                     with st.status("Building your Persona Pass...", expanded=True) as status:
-                        st.write("1. Capturing facial frame & acoustic voice pitch...")
-                        cached_match = find_spot_on_match(raw_img)
+                        st.write("1. Processing facial frame & acoustic voice telemetry...")
+                        cached_match = None if is_voice_only else find_spot_on_match(raw_img)
                         if cached_match:
                             st.write("2. Verified repeat visitor profile found...")
                             st.session_state.profile, st.session_state.visitor_id = cached_match
                         elif mock_scan:
-                            st.write("2. Generating demo profile...")
                             st.session_state.profile = VisitorProfile()
                         else:
                             if not api_key.strip() and not groq_key.strip():
                                 st.error("No API keys found! Add them in Streamlit Cloud Secrets.")
                                 st.stop()
-                            st.write("2. Analyzing expression, posture & vocal energy...")
-                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: human_detected, age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
-                            st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key, visitor_friendly=visitor_friendly)
+                            st.write("2. Analyzing expression, vocal cadence & icon twin match...")
+                            prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: human_detected, age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe, icon_twin."
+                            st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key, visitor_friendly=visitor_friendly, voice_only=is_voice_only)
                         st.write("3. Finalizing official pass & AI Twin...")
                         status.update(label="Pass Ready!", state="complete", expanded=False)
-                    if not getattr(st.session_state.profile, "human_detected", True):
+                    if not is_voice_only and not getattr(st.session_state.profile, "human_detected", True):
                         st.warning(f"🤖 **No Human Face Detected!** ({st.session_state.profile.facial_notes}) — Nice try, step in front of the camera for a real scan!")
                         st.stop()
                     save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img, voice_tag=tag)
-                    st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to personalize me, or ask me anything right now!"}]
+                    st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to see your Before vs. After calibration, or ask me anything right now!"}]
                     st.session_state.step = "chat"
                     st.rerun()
     elif st.session_state.step in ["survey", "chat"]:
         p = st.session_state.profile
         left_col, right_col = st.columns([1.2, 1], gap="large")
         with left_col:
-            st.markdown(build_card_html(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo), unsafe_allow_html=True)
+            st.markdown(build_card_html(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo, st.session_state.survey_data), unsafe_allow_html=True)
             st.write("")
             render_pass_download_and_qr(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo)
         with right_col:
