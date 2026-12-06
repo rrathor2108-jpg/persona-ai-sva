@@ -135,19 +135,24 @@ with tab_scan:
                     tag, v_detail = analyze_voice(audio_buffer.getvalue()) if audio_buffer else ("VISUAL SCAN", "Visual cues only.")
                     st.session_state.visitor_photo = raw_img
                     st.session_state.voice_summary = tag
-                    cached_match = find_spot_on_match(raw_img)
-                    with st.spinner("Analyzing facial & vocal cues..."):
+                    with st.status("Building your Persona Pass...", expanded=True) as status:
+                        st.write("1. Capturing facial frame & acoustic voice pitch...")
+                        cached_match = find_spot_on_match(raw_img)
                         if cached_match:
+                            st.write("2. Verified repeat visitor profile found...")
                             st.session_state.profile, st.session_state.visitor_id = cached_match
-                            st.toast("Verified 'Spot on!' profile loaded (0 API quota used)")
                         elif mock_scan:
+                            st.write("2. Generating demo profile...")
                             st.session_state.profile = VisitorProfile()
                         else:
                             if not api_key.strip() and not groq_key.strip():
                                 st.error("No API keys found! Add them in Streamlit Cloud Secrets.")
                                 st.stop()
+                            st.write("2. Analyzing expression, posture & vocal energy...")
                             prompt = f"Exhibition demo at Shri Vaishnav Academy, Indore. Voice: {v_detail}. Return JSON: human_detected, age_range, gender, study_stat, discipline_stat, health_score, 1-sentence health_tip, short facial_notes, 2-word initial_vibe."
                             st.session_state.profile = run_vision_scan(api_key, small_img, prompt, groq_key, visitor_friendly=visitor_friendly)
+                        st.write("3. Finalizing official pass & AI Twin...")
+                        status.update(label="Pass Ready!", state="complete", expanded=False)
                     if not getattr(st.session_state.profile, "human_detected", True):
                         st.warning(f"🤖 **No Human Face Detected!** ({st.session_state.profile.facial_notes}) — Nice try, step in front of the camera for a real scan!")
                         st.stop()
