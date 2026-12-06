@@ -23,6 +23,7 @@ class VisitorProfile(BaseModel):
     health_tip: str = "Take a 5-minute eye rest away from screens and stretch your shoulders!"
     facial_notes: str = "Attentive gaze, relaxed posture"
     initial_vibe: str = "Focused Thinker"
+    icon_twin: str = "Dr. APJ Abdul Kalam — Visionary Builder"
 
 @st.cache_resource
 def get_calibration_lessons():
@@ -94,7 +95,7 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
 
 def extract_photo_telemetry(img):
     if img is None:
-        return "Standard indoor lighting"
+        return "Voice-Only Blind Mode (No Image)"
     arr = np.asarray(img.convert("RGB"), dtype=np.float32)
     brightness = float(np.mean(arr))
     contrast = float(np.std(arr))
@@ -102,30 +103,31 @@ def extract_photo_telemetry(img):
     sharpness = "Sharp" if contrast > 55 else "Soft"
     return f"Light={lighting}({int(brightness)}), Sharpness={sharpness}"
 
-def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True):
+def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True, voice_only=False):
     start_t = time.time()
     err_msg = ""
     telemetry = extract_photo_telemetry(small_img)
     lessons = get_calibration_lessons()
-    learned_context = ""
-    if lessons:
-        recent_str = " | ".join(lessons[:10])
-        learned_context = f"\nPRE-TRAINED & LIVE EXHIBITION CALIBRATION ({len(lessons)} verified human examples): {recent_str}\n"
+    learned_context = f"\nPRE-TRAINED CALIBRATION ({len(lessons)} examples): {' | '.join(lessons[:8])}\n" if lessons else ""
 
     if visitor_friendly:
-        score_rule = "VISITOR-FRIENDLY MODE IS ON: Keep all three numbers encouraging between 68 and 98, varying them realistically based on real facial cues (tired/slouching -> 68-75, calm/neutral -> 77-85, bright smile/sharp posture -> 88-97)."
+        score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)."
         range_hint = "68-98"
     else:
-        score_rule = "VISITOR-FRIENDLY MODE IS OFF (UNFILTERED ROAST SCALE 15-98): Judge strictly by real visual energy—if eyes look sleepy, half-closed, bored, or slouched, output low scores between 15 and 38. If energetic and smiling, output 80-96."
+        score_rule = "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
         range_hint = "15-98"
 
+    if voice_only:
+        mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image was provided. Always set human_detected=true and infer their persona, age_range, stats, and icon_twin purely from their vocal pitch & energy telemetry!"
+    else:
+        mode_rule = "0. HUMAN CHECK FIRST: If the photo shows an object (like a PC mouse, bottle, wall, or empty chair) instead of a human face, set human_detected=false and name the object in facial_notes."
+
     detailed_prompt = (
-        f"{prompt}\n{learned_context}"
-        f"0. HUMAN CHECK FIRST: Is a real human face clearly visible? If the photo shows an object (such as a PC mouse, phone, bottle, wall, or empty chair) instead of a human face, set human_detected=false and identify the object in facial_notes.\n"
-        f"1. Inspect this exact person's real face: eye openness, smile vs serious expression, glasses, uniform/attire, hair, and posture ({telemetry}).\n"
-        f"2. {score_rule}\n"
-        f"3. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip—give a specific, fresh, creative micro-habit tied to what you actually see.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<exact range like 15-17 or 38-44>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip with zero sleep/water cliches>","facial_notes":"<specific visual details or object name>","initial_vibe":"<unique 2-word persona>"}}'
+        f"{prompt}\n{learned_context}{mode_rule}\n"
+        f"1. Telemetry: {telemetry}. {score_rule}\n"
+        f"2. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip.\n"
+        f"3. Match them with a motivating 'icon_twin' (e.g., 'Dr. APJ Abdul Kalam — Visionary Builder', 'Virat Kohli — High-Intensity Competitor', 'Ratan Tata — Calm Strategist', 'Kalpana Chawla — Fearless Explorer', 'Sundar Pichai — Tech Architect').\n"
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<e.g. 15-17>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<visual or vocal observation>","initial_vibe":"<2-word persona>","icon_twin":"<Famous Icon — 2-Word Trait>"}}'
     )
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
@@ -137,9 +139,10 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=12000, retry_options=types.HttpRetryOptions(attempts=1)))
             g_models = [m.name.replace("models/", "") for m in client.models.list() if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking"])]
             g_models.sort(key=lambda x: (1 if "preview" in x else 0, 1 if "lite" in x else 0))
+            contents_payload = [detailed_prompt] if (voice_only or small_img is None) else [small_img, detailed_prompt]
             for m_name in g_models[:2]:
                 try:
-                    res = client.models.generate_content(model=m_name, contents=[small_img, detailed_prompt], config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.95))
+                    res = client.models.generate_content(model=m_name, contents=contents_payload, config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.95))
                     return VisitorProfile.model_validate_json(res.text)
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:45]}"
@@ -158,7 +161,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             active_groq = [m.id for m in g.models.list().data if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
             active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
             chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
-            gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": f"{detailed_prompt}\nTelemetry: {telemetry}"}], response_format={"type": "json_object"}, temperature=0.95)
+            gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.95)
             data = json.loads(next(iter(gr.choices)).message.content)
             return VisitorProfile(**data)
         except Exception as e:
