@@ -15,25 +15,35 @@ def render_survey_ui(save_fn, gallery_ref):
         c1, c2 = st.columns(2, gap="large")
         with c1:
             acc = st.radio("1. How accurate was the AI's guess?", ["Spot on!", "Close, missed a few details", "Way off!"])
-            role = st.selectbox("2. Real Group / Age Bracket:", ["Junior Student (Class 6-8)", "Senior Student (Class 9-12, SVA)", "Parent / Guardian (35-50)", "Teacher / Judge (28-60)", "Guest Visitor"])
-            topic = st.selectbox("3. Favorite Area:", ["AI, Coding & Future Tech", "Sports, Fitness & Athletics", "Business, Startups & Finance", "Arts, Music & Cinema", "Science & Space"])
+            gender_real = st.radio("2. Real Gender:", ["Male", "Female"], horizontal=True)
+            role = st.selectbox("3. Real Group / Age Bracket:", ["Junior Student (Class 6-8)", "Senior Student (Class 9-12, SVA)", "Parent / Guardian (35-50)", "Teacher / Judge (28-60)", "Guest Visitor"])
+            real_mood = st.selectbox("4. Real Energy & Mood Right Now:", ["Super Energetic & Focused", "Calm & Relaxed", "Sleepy / Low Battery", "Serious / Deep Thinker"])
+            topic = st.selectbox("5. Favorite Area:", ["AI, Coding & Future Tech", "Sports, Fitness & Athletics", "Business, Startups & Finance", "Arts, Music & Cinema", "Science & Space"])
         with c2:
-            sleep_hrs = st.slider("4. Hours slept last night:", 3, 12, 7)
-            work_style = st.radio("5. Daily Energy Style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"])
-            goal = st.text_input("6. One 2026 Goal:", placeholder="e.g., Crack JEE, build an app, get fit...")
-            vibe = st.radio("7. AI Twin Tone:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
+            sleep_hrs = st.slider("6. Hours slept last night:", 3, 12, 7)
+            work_style = st.radio("7. Daily Energy Style:", ["Night Owl (Late-night focus)", "Early Bird (Morning hustle)", "Last-Minute Sprinter"])
+            visual_cues = st.multiselect("8. Visual Details (Helps Train Camera):", ["Wearing Glasses", "SVA School Uniform", "Smiling", "Tired Eyes", "Formal Attire"])
+            correction = st.text_input("9. What Should the AI Learn From This Scan?", placeholder="e.g., Guessed age too high, voice is deep not high...")
+            goal = st.text_input("10. One 2026 Goal:", placeholder="e.g., Crack JEE, build an app, get fit...")
+            vibe = st.radio("11. AI Twin Tone:", ["Witty & Roasting", "Motivational Coach", "Chill & Analytical"], horizontal=True)
         pretrain_only = st.checkbox("Admin Pre-Training Only (Train AI with non-participant without adding to public visitor wall)", value=False)
         if st.form_submit_button("Save Calibration & Train AI", type="primary", use_container_width=True):
-            st.session_state.survey_data = {"accuracy": acc, "role": role, "topic": topic, "sleep_hours": f"{sleep_hrs} hrs", "work_style": work_style, "goal_2026": goal.strip() or "Level up", "vibe": vibe}
+            cues_txt = ", ".join(visual_cues) if visual_cues else "None noted"
+            st.session_state.survey_data = {
+                "accuracy": acc, "gender": gender_real, "role": role,
+                "real_mood": real_mood, "topic": topic, "sleep_hours": f"{sleep_hrs} hrs",
+                "work_style": work_style, "visual_cues": cues_txt,
+                "correction": correction.strip() or "Confirmed", "goal_2026": goal.strip() or "Level up", "vibe": vibe
+            }
             record_ai_training_feedback(p, extract_photo_telemetry(st.session_state.visitor_photo), st.session_state.survey_data)
             if pretrain_only:
                 gallery_ref[:] = [x for x in gallery_ref if x["id"] != st.session_state.visitor_id]
-                st.success(f"Pre-trained AI on non-participant ({role})! Total AI lessons: {len(get_calibration_lessons())}.")
+                st.success(f"Pre-trained AI on {gender_real} ({role}, {real_mood})! Total AI lessons: {len(get_calibration_lessons())}.")
             else:
                 save_fn(p, st.session_state.visitor_id, st.session_state.visitor_photo, accuracy=acc, voice_tag=st.session_state.voice_summary, sleep_hrs=sleep_hrs)
                 if acc == "Spot on!":
                     lock_spot_on_profile(st.session_state.visitor_photo, p, st.session_state.visitor_id)
-                st.session_state.messages = [{"role": "assistant", "content": f"Calibrated! You're a {role} into {topic} running on {sleep_hrs}h of sleep—switch back to Tab 1 to chat with me!"}]
+                st.session_state.messages = [{"role": "assistant", "content": f"Calibrated! You're a {real_mood} {role} into {topic}—switch back to Tab 1 to chat with me!"}]
                 st.session_state.step = "chat"
                 st.success(f"Saved & Trained! AI now has {len(get_calibration_lessons())} calibration examples.")
     if lessons:
