@@ -43,47 +43,26 @@ def _push_lessons_to_github(lessons):
     token = st.secrets.get("GITHUB_TOKEN", "") if hasattr(st, "secrets") else ""
     repo = st.secrets.get("GITHUB_REPO", "") if hasattr(st, "secrets") else ""
     if not token or not repo:
-        return "Missing GITHUB_TOKEN or GITHUB_REPO"
+        return
     api_url = "https://api." + "https://github.com" + repo.strip() + "/contents/calibration_seeds.json"
-    headers = {
-        "Authorization": f"Bearer {token.strip()}",
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "Persona-AI-SVA",
-        "Content-Type": "application/json",
-    }
+    headers = {"Authorization": f"Bearer {token.strip()}", "Accept": "application/vnd.github+json", "User-Agent": "Persona-AI-SVA", "Content-Type": "application/json"}
     sha = None
     try:
-        req = urllib.request.Request(api_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=6) as resp:
+        with urllib.request.urlopen(urllib.request.Request(api_url, headers=headers), timeout=6) as resp:
             sha = json.loads(resp.read().decode("utf-8")).get("sha")
     except Exception:
         pass
-    payload = {
-        "message": "Auto-save AI calibration lessons",
-        "content": base64.b64encode(json.dumps(lessons, indent=2).encode("utf-8")).decode("utf-8"),
-    }
+    payload = {"message": "Auto-save AI calibration lessons", "content": base64.b64encode(json.dumps(lessons, indent=2).encode("utf-8")).decode("utf-8")}
     if sha:
         payload["sha"] = sha
     try:
-        put_req = urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="PUT")
-        urllib.request.urlopen(put_req, timeout=8)
-        return "OK"
-    except Exception as e:
-        return f"GitHub Sync Note: {str(e)[:60]}"
+        urllib.request.urlopen(urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="PUT"), timeout=8)
+    except Exception:
+        pass
 
 def record_ai_training_feedback(p, telemetry, survey_dict):
     lessons = get_calibration_lessons()
-    acc = survey_dict.get("accuracy", "")
-    g_real = survey_dict.get("gender", "")
-    role = survey_dict.get("role", "Visitor")
-    mood = survey_dict.get("real_mood", "")
-    cues = survey_dict.get("visual_cues", "")
-    corr = survey_dict.get("correction", "")
-    sleep = survey_dict.get("sleep_hours", "7 hrs")
-    lesson = (
-        f"Visual({telemetry}) -> AI guessed '{p.initial_vibe}' ({p.gender}, {p.age_range}, Vitality {p.health_score}%). "
-        f"Verdict: '{acc}' | Real: {g_real}, {role}, Mood={mood}, Cues={cues}, Sleep={sleep}, Note={corr}."
-    )
+    lesson = f"Visual({telemetry}) -> AI guessed '{p.initial_vibe}' ({p.gender}, {p.age_range}, Vitality {p.health_score}%). Verdict: '{survey_dict.get('accuracy','')}' | Real: {survey_dict.get('gender','')}, {survey_dict.get('role','')}, Mood={survey_dict.get('real_mood','')}, Cues={survey_dict.get('visual_cues','')}, Sleep={survey_dict.get('sleep_hours','')}, Note={survey_dict.get('correction','')}."
     lessons.insert(0, lesson)
     del lessons[30:]
     try:
@@ -91,42 +70,29 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
             json.dump(lessons, f)
     except Exception:
         pass
-    return _push_lessons_to_github(lessons)
+    _push_lessons_to_github(lessons)
 
 def extract_photo_telemetry(img):
     if img is None:
         return "Voice-Only Blind Mode (No Image)"
     arr = np.asarray(img.convert("RGB"), dtype=np.float32)
-    brightness = float(np.mean(arr))
-    contrast = float(np.std(arr))
-    lighting = "Bright" if brightness > 135 else ("Dim" if brightness < 85 else "Balanced")
-    sharpness = "Sharp" if contrast > 55 else "Soft"
-    return f"Light={lighting}({int(brightness)}), Sharpness={sharpness}"
+    b, c = float(np.mean(arr)), float(np.std(arr))
+    return f"Light={'Bright' if b > 135 else ('Dim' if b < 85 else 'Balanced')}({int(b)}), Sharpness={'Sharp' if c > 55 else 'Soft'}"
 
 def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True, voice_only=False):
-    start_t = time.time()
-    err_msg = ""
+    start_t, err_msg = time.time(), ""
     telemetry = extract_photo_telemetry(small_img)
     lessons = get_calibration_lessons()
     learned_context = f"\nPRE-TRAINED CALIBRATION ({len(lessons)} examples): {' | '.join(lessons[:8])}\n" if lessons else ""
-
-    if visitor_friendly:
-        score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)."
-        range_hint = "68-98"
-    else:
-        score_rule = "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
-        range_hint = "15-98"
-
-    if voice_only:
-        mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image was provided. Always set human_detected=true and infer their persona, age_range, stats, and icon_twin purely from their vocal pitch & energy telemetry!"
-    else:
-        mode_rule = "0. HUMAN CHECK FIRST: If the photo shows an object (like a PC mouse, bottle, wall, or empty chair) instead of a human face, set human_detected=false and name the object in facial_notes."
+    score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)." if visitor_friendly else "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
+    range_hint = "68-98" if visitor_friendly else "15-98"
+    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Always set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy telemetry!" if voice_only else "0. HUMAN CHECK FIRST: If the photo shows an object (like a PC mouse, bottle, wall, or empty chair) instead of a human face, set human_detected=false and name the object in facial_notes."
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
         f"1. Telemetry: {telemetry}. {score_rule}\n"
         f"2. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip.\n"
-        f"3. Match them with a motivating 'icon_twin' (e.g., 'Dr. APJ Abdul Kalam — Visionary Builder', 'Virat Kohli — High-Intensity Competitor', 'Ratan Tata — Calm Strategist', 'Kalpana Chawla — Fearless Explorer', 'Sundar Pichai — Tech Architect').\n"
+        f"3. Match them with an inspiring 'icon_twin' (e.g., 'Dr. APJ Abdul Kalam — Visionary Builder', 'Virat Kohli — High-Intensity Competitor', 'Ratan Tata — Calm Strategist', 'Kalpana Chawla — Fearless Explorer', 'Sundar Pichai — Tech Architect').\n"
         f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<e.g. 15-17>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<visual or vocal observation>","initial_vibe":"<2-word persona>","icon_twin":"<Famous Icon — 2-Word Trait>"}}'
     )
 
@@ -162,9 +128,9 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
             chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
             gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.95)
-            data = json.loads(next(iter(gr.choices)).message.content)
-            return VisitorProfile(**data)
+            return VisitorProfile(**json.loads(next(iter(gr.choices)).message.content))
         except Exception as e:
             err_msg += f" | Groq: {str(e)[:55]}"
 
     return VisitorProfile(facial_notes=err_msg if err_msg else "Fallback active")
+s
