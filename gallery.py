@@ -107,11 +107,23 @@ def render_gallery_tab(is_admin=False):
 def analyze_voice(audio_bytes):
     try:
         with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            sr = wf.getframerate()
+            ch = wf.getnchannels()
             samples = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
-        rms = float(np.sqrt(np.mean(samples**2)))
-        zcr = float(np.mean(np.abs(np.diff(np.sign(samples)))))
-        p_lbl = "HIGH" if zcr > 0.14 else ("DEEP" if zcr < 0.06 else "BALANCED")
-        e_lbl = "ENERGETIC" if rms > 0.03 else "CALM"
-        return f"{p_lbl} & {e_lbl}", f"Tone: {p_lbl}, Energy: {e_lbl}"
+        if ch > 1:
+            samples = samples[::ch]
+        samples = samples - float(np.mean(samples))
+        active = samples[np.abs(samples) > 0.015]
+        if len(active) < int(sr * 0.15):
+            return "SOFT & CALM", "Quiet vocal sample (low mic volume)."
+        rms = float(np.sqrt(np.mean(active ** 2)))
+        seg = active[: min(len(active), int(sr * 0.6))]
+        corr = np.correlate(seg, seg, mode="full")[len(seg) - 1 :]
+        min_lag, max_lag = max(1, int(sr / 300)), min(len(corr) - 1, int(sr / 75))
+        peak_lag = min_lag + int(np.argmax(corr[min_lag:max_lag]))
+        pitch_hz = sr / float(peak_lag)
+        p_lbl = "DEEP" if pitch_hz < 142 else ("HIGH" if pitch_hz > 195 else "BALANCED")
+        e_lbl = "ENERGETIC" if rms > 0.055 else "CALM"
+        return f"{p_lbl} & {e_lbl}", f"Pitch: ~{int(pitch_hz)}Hz ({p_lbl}), Energy: {e_lbl} (rms={rms:.3f})"
     except Exception:
         return "BALANCED", "Standard vocal cadence."
