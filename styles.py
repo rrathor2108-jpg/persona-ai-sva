@@ -100,6 +100,10 @@ CSS_STYLES = """
         transform: translateY(-2px);
         border-color: #d4d4d8;
     }
+    [data-testid="stStatusWidget"] {
+        border-radius: 14px !important;
+        border: 1px solid #e4e4e7 !important;
+    }
 </style>
 """
 
