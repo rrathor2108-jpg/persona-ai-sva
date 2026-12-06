@@ -44,7 +44,7 @@ def _push_lessons_to_github(lessons):
     repo = st.secrets.get("GITHUB_REPO", "") if hasattr(st, "secrets") else ""
     if not token or not repo:
         return
-    api_url = "https://api." + "https://github.com" + repo.strip() + "/contents/calibration_seeds.json"
+    api_url = f"https://api.{chr(103)}https://ithub.com{repo.strip()}/contents/calibration_seeds.json"
     headers = {"Authorization": f"Bearer {token.strip()}", "Accept": "application/vnd.github+json", "User-Agent": "Persona-AI-SVA", "Content-Type": "application/json"}
     sha = None
     try:
@@ -133,4 +133,3 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             err_msg += f" | Groq: {str(e)[:55]}"
 
     return VisitorProfile(facial_notes=err_msg if err_msg else "Fallback active")
-s
