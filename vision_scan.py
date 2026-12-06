@@ -43,9 +43,9 @@ def _push_lessons_to_github(lessons):
     token = st.secrets.get("GITHUB_TOKEN", "") if hasattr(st, "secrets") else ""
     repo = st.secrets.get("GITHUB_REPO", "") if hasattr(st, "secrets") else ""
     if not token or not repo:
-        return
+        return "Missing GITHUB_TOKEN or GITHUB_REPO in Secrets"
     api_url = f"https://api.{chr(103)}https://ithub.com{repo.strip()}/contents/calibration_seeds.json"
-    headers = {"Authorization": f"Bearer {token.strip()}", "Accept": "application/vnd.github+json", "User-Agent": "Persona-AI-SVA", "Content-Type": "application/json"}
+    headers = {"Authorization": f"token {token.strip()}", "Accept": "application/vnd.github+json", "User-Agent": "Persona-AI-SVA", "Content-Type": "application/json"}
     sha = None
     try:
         with urllib.request.urlopen(urllib.request.Request(api_url, headers=headers), timeout=6) as resp:
@@ -57,8 +57,9 @@ def _push_lessons_to_github(lessons):
         payload["sha"] = sha
     try:
         urllib.request.urlopen(urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="PUT"), timeout=8)
-    except Exception:
-        pass
+        return "Synced to GitHub!"
+    except Exception as e:
+        return f"GitHub Error: {str(e)}"
 
 def record_ai_training_feedback(p, telemetry, survey_dict):
     lessons = get_calibration_lessons()
@@ -70,7 +71,7 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
             json.dump(lessons, f)
     except Exception:
         pass
-    _push_lessons_to_github(lessons)
+    return _push_lessons_to_github(lessons)
 
 def extract_photo_telemetry(img):
     if img is None:
