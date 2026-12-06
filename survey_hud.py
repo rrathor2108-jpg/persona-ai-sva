@@ -35,7 +35,8 @@ def render_survey_ui(save_fn, gallery_ref):
                 "work_style": work_style, "visual_cues": cues_txt,
                 "correction": correction.strip() or "Confirmed", "goal_2026": goal.strip() or "Level up", "vibe": vibe
             }
-            record_ai_training_feedback(p, extract_photo_telemetry(st.session_state.visitor_photo), st.session_state.survey_data)
+            gh_status = record_ai_training_feedback(p, extract_photo_telemetry(st.session_state.visitor_photo), st.session_state.survey_data)
+            st.info(f"Cloud Backup Status: **{gh_status}**")
             if pretrain_only:
                 gallery_ref[:] = [x for x in gallery_ref if x["id"] != st.session_state.visitor_id]
                 st.success(f"Pre-trained AI on {gender_real} ({role}, {real_mood})! Total AI lessons: {len(get_calibration_lessons())}.")
