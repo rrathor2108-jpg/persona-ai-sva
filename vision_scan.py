@@ -42,11 +42,12 @@ def _push_lessons_to_github(lessons):
     token = st.secrets.get("GITHUB_TOKEN", "") if hasattr(st, "secrets") else ""
     repo = st.secrets.get("GITHUB_REPO", "") if hasattr(st, "secrets") else ""
     if not token or not repo:
-        return
+        return "Missing GITHUB_TOKEN or GITHUB_REPO"
     api_url = "https://api." + "https://github.com" + repo.strip() + "/contents/calibration_seeds.json"
     headers = {
-        "Authorization": f"token {token.strip()}",
-        "Accept": "application/vnd.github.v3+json",
+        "Authorization": f"Bearer {token.strip()}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Persona-AI-SVA",
         "Content-Type": "application/json",
     }
     sha = None
@@ -65,8 +66,9 @@ def _push_lessons_to_github(lessons):
     try:
         put_req = urllib.request.Request(api_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="PUT")
         urllib.request.urlopen(put_req, timeout=8)
-    except Exception:
-        pass
+        return "OK"
+    except Exception as e:
+        return f"GitHub Sync Note: {str(e)[:60]}"
 
 def record_ai_training_feedback(p, telemetry, survey_dict):
     lessons = get_calibration_lessons()
@@ -88,7 +90,7 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
             json.dump(lessons, f)
     except Exception:
         pass
-    _push_lessons_to_github(lessons)
+    return _push_lessons_to_github(lessons)
 
 def extract_photo_telemetry(img):
     if img is None:
@@ -111,16 +113,10 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         learned_context = f"\nPRE-TRAINED & LIVE EXHIBITION CALIBRATION ({len(lessons)} verified human examples): {recent_str}\n"
 
     if visitor_friendly:
-        score_rule = (
-            "VISITOR-FRIENDLY MODE IS ON: Keep all three numbers encouraging between 68 and 98, "
-            "varying them realistically based on real facial cues (tired/slouching -> 68-75, calm/neutral -> 77-85, bright smile/sharp posture -> 88-97)."
-        )
+        score_rule = "VISITOR-FRIENDLY MODE IS ON: Keep all three numbers encouraging between 68 and 98, varying them realistically based on real facial cues (tired/slouching -> 68-75, calm/neutral -> 77-85, bright smile/sharp posture -> 88-97)."
         range_hint = "68-98"
     else:
-        score_rule = (
-            "VISITOR-FRIENDLY MODE IS OFF (UNFILTERED ROAST SCALE 15-98): "
-            "Judge strictly by real visual energy—if eyes look sleepy, half-closed, bored, or slouched, output low scores between 15 and 38. If energetic and smiling, output 80-96."
-        )
+        score_rule = "VISITOR-FRIENDLY MODE IS OFF (UNFILTERED ROAST SCALE 15-98): Judge strictly by real visual energy—if eyes look sleepy, half-closed, bored, or slouched, output low scores between 15 and 38. If energetic and smiling, output 80-96."
         range_hint = "15-98"
 
     detailed_prompt = (
@@ -138,26 +134,12 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         if time.time() - start_t > 18.0:
             break
         try:
-            client = genai.Client(
-                api_key=g_k,
-                http_options=types.HttpOptions(timeout=12000, retry_options=types.HttpRetryOptions(attempts=1))
-            )
-            g_models = [
-                m.name.replace("models/", "") for m in client.models.list()
-                if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking"])
-            ]
+            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=12000, retry_options=types.HttpRetryOptions(attempts=1)))
+            g_models = [m.name.replace("models/", "") for m in client.models.list() if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking"])]
             g_models.sort(key=lambda x: (1 if "preview" in x else 0, 1 if "lite" in x else 0))
             for m_name in g_models[:2]:
                 try:
-                    res = client.models.generate_content(
-                        model=m_name,
-                        contents=[small_img, detailed_prompt],
-                        config=types.GenerateContentConfig(
-                            response_mime_type="application/json",
-                            response_schema=VisitorProfile,
-                            temperature=0.95,
-                        )
-                    )
+                    res = client.models.generate_content(model=m_name, contents=[small_img, detailed_prompt], config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.95))
                     return VisitorProfile.model_validate_json(res.text)
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:45]}"
@@ -173,18 +155,10 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         try:
             from groq import Groq
             g = Groq(api_key=q_k, timeout=remaining, max_retries=0)
-            active_groq = [
-                m.id for m in g.models.list().data
-                if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])
-            ]
+            active_groq = [m.id for m in g.models.list().data if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
             active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
             chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
-            gr = g.chat.completions.create(
-                model=chosen_groq,
-                messages=[{"role": "user", "content": f"{detailed_prompt}\nTelemetry: {telemetry}"}],
-                response_format={"type": "json_object"},
-                temperature=0.95,
-            )
+            gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": f"{detailed_prompt}\nTelemetry: {telemetry}"}], response_format={"type": "json_object"}, temperature=0.95)
             data = json.loads(next(iter(gr.choices)).message.content)
             return VisitorProfile(**data)
         except Exception as e:
