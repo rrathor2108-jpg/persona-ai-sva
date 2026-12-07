@@ -1,9 +1,13 @@
 def get_animations_css():
     return """
-    [data-testid="stSidebar"] [data-testid="stTextInput"] button {
-    display: none !important;
-}
     <style>
+    [data-testid="stSidebar"] [data-baseweb="input"] button,
+    [data-testid="stSidebar"] button[aria-label*="password" i],
+    [data-testid="stSidebar"] input[type="password"]::-ms-reveal,
+    [data-testid="stSidebar"] input[type="password"]::-ms-clear {
+        display: none !important;
+        pointer-events: none !important;
+    }
     @keyframes svaFadeSlideUp {
         0% { opacity: 0; transform: translateY(10px); }
         100% { opacity: 1; transform: translateY(0); }
