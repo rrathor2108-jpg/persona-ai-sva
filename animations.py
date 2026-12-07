@@ -1,5 +1,8 @@
 def get_animations_css():
     return """
+    [data-testid="stSidebar"] [data-testid="stTextInput"] button {
+    display: none !important;
+}
     <style>
     @keyframes svaFadeSlideUp {
         0% { opacity: 0; transform: translateY(10px); }
