@@ -3,14 +3,15 @@ import streamlit as st
 import streamlit.components.v1 as components
 from PIL import Image
 from styles import CSS_STYLES, get_front_banner_html, build_card_html, get_sliding_bg_html
+from animations import get_animations_css
 from vision_scan import VisitorProfile, run_vision_scan
 from booth_cache import get_confirmed_cache, sync_booth_state, set_latest_capture, get_live_booth_pil, render_live_exhibition_feed, find_spot_on_match, render_admin_booth_cam, render_voice_widget, watch_public_status
 from gallery import get_scan_gallery, save_scan_to_gallery, render_survey_tab, render_gallery_tab, analyze_voice, render_chat_panel
 from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy, Indore", layout="wide")
-components.html('<script>const m=window.parent.document.createElement("meta");m.name="google-site-verification";m.content="4Y0-iMmmivMWmBq7-Vl5qKCxb-YexZJZ1mBWmV_3-5U";window.parent.document.head.appendChild(m);</script>', height=0, width=0)
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
+st.markdown(get_animations_css(), unsafe_allow_html=True)
 st.markdown(get_sliding_bg_html(), unsafe_allow_html=True)
 
 SECRET_GEMINI = st.secrets.get("GEMINI_API_KEY", "") if hasattr(st, "secrets") else ""
