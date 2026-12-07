@@ -26,7 +26,7 @@ def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated", voice_tag="VISUA
         buf = io.BytesIO()
         t.convert("RGB").save(buf, format="JPEG", quality=80)
         thumb_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
-    entry = {"id": vid, "vibe": p.initial_vibe, "age": p.age_range, "study": p.study_stat, "health": p.health_score, "accuracy": accuracy, "thumb": thumb_b64, "profile": p, "voice": voice_tag, "sleep": sleep_hrs}
+    entry = {"id": vid, "vibe": p.initial_vibe, "age": p.age_range, "study": p.study_stat, "discipline": p.discipline_stat, "health": p.health_score, "accuracy": accuracy, "thumb": thumb_b64, "profile": p, "voice": voice_tag, "sleep": sleep_hrs}
     for i, item in enumerate(gallery):
         if item["id"] == vid:
             if sleep_hrs is None:
@@ -43,9 +43,29 @@ def render_survey_tab():
 def render_chat_panel(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn)
 
+def _render_top_podium(gallery):
+    if not gallery:
+        return
+    top_study = max(gallery, key=lambda x: x.get("study", 0))
+    top_health = max(gallery, key=lambda x: x.get("health", 0))
+    top_disc = max(gallery, key=lambda x: x.get("discipline", x.get("study", 0)))
+    st.markdown("#### Today's Top Scorers Podium")
+    c1, c2, c3 = st.columns(3, gap="medium")
+    leaders = [
+        (c1, "#1 Study Focus", top_study, f"{top_study.get('study', 0)}%", "#2563eb"),
+        (c2, "#1 Peak Vitality", top_health, f"{top_health.get('health', 0)}%", "#16a34a"),
+        (c3, "#1 Highest Discipline", top_disc, f"{top_disc.get('discipline', top_disc.get('study', 0))}%", "#0f172a"),
+    ]
+    for col, title, item, score, accent in leaders:
+        with col:
+            img_tag = f'<img src="data:image/jpeg;base64,{item["thumb"]}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid #cbd5e1;">' if item.get("thumb") else '<div style="width:46px;height:46px;border-radius:10px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;">SVA</div>'
+            st.markdown(f'<div style="background:#fff;border:1px solid #e2e8f0;border-top:3px solid {accent};border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 12px rgba(0,0,0,0.04);"><div style="display:flex;align-items:center;gap:10px;">{img_tag}<div><div style="font-size:10.5px;font-weight:700;color:#64748b;text-transform:uppercase;">{title}</div><div style="font-size:13.5px;font-weight:800;color:#0f172a;">{item["vibe"]}</div><div style="font-size:11px;color:#64748b;font-family:monospace;">{item["id"]}</div></div></div><div style="font-size:19px;font-weight:800;color:{accent};">{score}</div></div>', unsafe_allow_html=True)
+    st.write("")
+
 def render_gallery_tab(is_admin=False):
     gallery, feedbacks = get_scan_gallery(), get_feedback_list()
     render_research_scoreboard(gallery)
+    _render_top_podium(gallery)
     selected_vid = st.session_state.get("selected_gallery_id")
     if selected_vid:
         match = next((x for x in gallery if x["id"] == selected_vid), None)
