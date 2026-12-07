@@ -1,7 +1,7 @@
 import base64
 import io
 import os
-from PIL import Image
+from PIL import Image, ImageDraw
 
 def _get_logo_b64():
     for fn in os.listdir("."):
@@ -14,8 +14,12 @@ def _get_spaced_tile_b64():
     for fn in os.listdir("."):
         if "logo" in fn.lower() and fn.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
             img = Image.open(fn).convert("RGBA").resize((186, 186))
+            mask = Image.new("L", (186, 186), 0)
+            ImageDraw.Draw(mask).ellipse((2, 2, 184, 184), fill=255)
+            circle_logo = Image.new("RGBA", (186, 186), (0, 0, 0, 0))
+            circle_logo.paste(img, (0, 0), mask)
             tile = Image.new("RGBA", (210, 210), (0, 0, 0, 0))
-            tile.paste(img, (12, 12), img)
+            tile.paste(circle_logo, (12, 12), circle_logo)
             buf = io.BytesIO()
             tile.save(buf, format="PNG")
             return base64.b64encode(buf.getvalue()).decode("utf-8")
@@ -31,7 +35,7 @@ def get_sliding_bg_html():
     b64 = _get_spaced_tile_b64()
     if not b64:
         return ""
-    return f'<style>.stApp::before{{content:"";position:fixed;inset:0;pointer-events:none;opacity:0.045;background-image:url("data:image/png;base64,{b64}");background-repeat:repeat;background-size:210px 210px;animation:svaDrift 21s linear infinite;}}</style>'
+    return f'<style>.stApp::before{{content:"";position:fixed;inset:0;pointer-events:none;opacity:0.055;background-image:url("data:image/png;base64,{b64}");background-repeat:repeat;background-size:210px 210px;animation:svaDrift 21s linear infinite;}}</style>'
 
 CSS_STYLES = """<style>
 .block-container{padding-top:1.3rem!important;max-width:1180px;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
