@@ -67,6 +67,7 @@ with top_r:
     if st.button("Reset for Next Visitor", type="primary", use_container_width=True):
         reset_visitor()
         st.rerun()
+components.html('<script>const d=window.parent.document;if(d.svaGlobalKeys)d.removeEventListener("keydown",d.svaGlobalKeys,true);d.svaGlobalKeys=function(e){const t=(d.activeElement&&d.activeElement.tagName)||"";if(["INPUT","TEXTAREA","SELECT"].includes(t))return;if(e.code==="KeyN"){e.preventDefault();const b=Array.from(d.querySelectorAll("button")).find(x=>!x.disabled&&/reset for next visitor/i.test(x.innerText));if(b){b.click();b.blur();}}};d.addEventListener("keydown",d.svaGlobalKeys,true);</script>', height=0, width=0)
 
 if handle_qr_pass_landing(get_scan_gallery()):
     st.stop()
