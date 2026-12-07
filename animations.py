@@ -1,6 +1,10 @@
 def get_animations_css():
     return """
     <style>
+    #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+        visibility: hidden !important;
+        height: 0 !important;
+    }
     @keyframes svaFadeSlideUp {
         0% { opacity: 0; transform: translateY(10px); }
         100% { opacity: 1; transform: translateY(0); }
