@@ -13,17 +13,30 @@ from pydantic import BaseModel
 
 CAL_FILE = os.path.join(tempfile.gettempdir(), "sva_calibration_lessons.json")
 
+CELEB_POOL = [
+    "Sudha Murty — Graceful Educator", "Kiran Mazumdar-Shaw — Biotech Pioneer", "Indra Nooyi — Executive Strategist",
+    "Falguni Nayar — Visionary Founder", "PV Sindhu — Championship Mindset", "Smriti Mandhana — Effortless Precision",
+    "Kalpana Chawla — Fearless Explorer", "Priyanka Chopra — Global Trailblazer", "Deepika Padukone — Poised Dynamo",
+    "Alia Bhatt — Expressive Creator", "Marie Curie — Relentless Scientist", "Taylor Swift — Master Storyteller",
+    "Dr. APJ Abdul Kalam — Visionary Builder", "Ratan Tata — Calm Strategist", "Sundar Pichai — Tech Architect",
+    "Satya Nadella — Empathetic Leader", "MS Dhoni — Ice-Cool Finisher", "Virat Kohli — High-Intensity Competitor",
+    "Neeraj Chopra — Golden Focus", "Sachin Tendulkar — Timeless Mastery", "Shah Rukh Khan — Charismatic Wit",
+    "Ranveer Singh — Boundless Energy", "Aamir Khan — Detail Perfectionist", "Vikram Sarabhai — Space Visionary",
+    "Homi Bhabha — Bold Innovator", "Elon Musk — First-Principles Builder", "Albert Einstein — Curious Genius",
+    "Steve Jobs — Design Obsessive", "Cristiano Ronaldo — Relentless Discipline", "Nikhil Kamath — Sharp Thinker"
+]
+
 class VisitorProfile(BaseModel):
     human_detected: bool = True
-    age_range: str = "18-24"
+    age_range: str = "24-30"
     gender: str = "Visitor"
     study_stat: int = 84
     discipline_stat: int = 81
     health_score: int = 86
     health_tip: str = "Take a 5-minute eye rest away from screens and stretch your shoulders!"
-    facial_notes: str = "Attentive gaze, relaxed posture"
+    facial_notes: str = "Attentive gaze, poised posture"
     initial_vibe: str = "Focused Thinker"
-    icon_twin: str = "Dr. APJ Abdul Kalam — Visionary Builder"
+    icon_twin: str = "Sundar Pichai — Tech Architect"
 
 @st.cache_resource
 def get_calibration_lessons():
@@ -87,14 +100,16 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     learned_context = f"\nPRE-TRAINED CALIBRATION ({len(lessons)} examples): {' | '.join(lessons[:8])}\n" if lessons else ""
     score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)." if visitor_friendly else "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
     range_hint = "68-98" if visitor_friendly else "15-98"
+    sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
     mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Always set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy telemetry!" if voice_only else "0. HUMAN CHECK FIRST: If the photo shows an object (like a PC mouse, bottle, wall, or empty chair) instead of a human face, set human_detected=false and name the object in facial_notes."
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
-        f"1. Telemetry: {telemetry}. {score_rule}\n"
-        f"2. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip.\n"
-        f"3. Match them with an inspiring 'icon_twin' (e.g., 'Dr. APJ Abdul Kalam — Visionary Builder', 'Virat Kohli — High-Intensity Competitor', 'Ratan Tata — Calm Strategist', 'Kalpana Chawla — Fearless Explorer', 'Sundar Pichai — Tech Architect').\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<e.g. 15-17>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<visual or vocal observation>","initial_vibe":"<2-word persona>","icon_twin":"<Famous Icon — 2-Word Trait>"}}'
+        f"1. CRITICAL AGE & ROLE ACCURACY: Visitors at this school exhibition include BOTH school students (ages 11-18 in school uniform) AND adult teachers, staff, and parents (ages 24-60 in adult formal/casual attire, saree, kurti, shirt, or blazer). Do NOT default to teenager ages! Carefully inspect mature facial structure, jawline, eye contours, and adult clothing to estimate accurate 4-year age brackets (e.g., 13-15, 16-18, 26-30, 32-36, 40-45).\n"
+        f"2. Telemetry: {telemetry}. {score_rule}\n"
+        f"3. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip.\n"
+        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh, fitting match (matching their gender/vibe or inspiring energy) from diverse icons such as: {sample_celebs} (or any well-known Indian/global celebrity, athlete, actor, scientist, or entrepreneur). Never repeat the same celebrity every time.\n"
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate 4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<specific visual or vocal observation>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
