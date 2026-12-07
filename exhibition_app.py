@@ -114,7 +114,7 @@ with tab_scan:
                         set_latest_capture(raw_img, is_official_scan=True)
                     small_img = raw_img.copy() if raw_img else None
                     if small_img:
-                        small_img.thumbnail((320, 320))
+                        small_img.thumbnail((512, 512))
                     tag, v_detail = analyze_voice(audio_buffer.getvalue()) if audio_buffer else ("VISUAL SCAN", "Visual cues only.")
                     st.session_state.visitor_photo = raw_img
                     st.session_state.voice_summary = tag
