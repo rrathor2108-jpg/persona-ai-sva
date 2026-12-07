@@ -44,7 +44,7 @@ def _push_lessons_to_github(lessons):
     repo = st.secrets.get("GITHUB_REPO", "") if hasattr(st, "secrets") else ""
     if not token or not repo:
         return "Missing GITHUB_TOKEN or GITHUB_REPO in Secrets"
-    api_url = f"https://api.{chr(103)}https://ithub.com{repo.strip()}/contents/calibration_seeds.json"
+    api_url = "".join(["https://", "api.", "github.", "com/repos/", repo.strip(), "/contents/calibration_seeds.json"])
     headers = {"Authorization": f"token {token.strip()}", "Accept": "application/vnd.github+json", "User-Agent": "Persona-AI-SVA", "Content-Type": "application/json"}
     sha = None
     try:
