@@ -9,7 +9,7 @@ from gallery import get_scan_gallery, save_scan_to_gallery, render_survey_tab, r
 from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy, Indore", layout="wide")
-components.html('<script>const m=window.parent.document.createElement("meta");m.name="google-site-verification";m.content="PASTE_YOUR_GOOGLE_VERIFICATION_CODE_HERE";window.parent.document.head.appendChild(m);</script>', height=0, width=0)
+components.html('<script>const m=window.parent.document.createElement("meta");m.name="google-site-verification";m.content="4Y0-iMmmivMWmBq7-Vl5qKCxb-YexZJZ1mBWmV_3-5U";window.parent.document.head.appendChild(m);</script>', height=0, width=0)
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
 st.markdown(get_sliding_bg_html(), unsafe_allow_html=True)
 
