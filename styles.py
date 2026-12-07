@@ -26,8 +26,6 @@ CSS_STYLES = """<style>
 @keyframes svaDrift{0%{background-position:0 0;}100%{background-position:420px 420px;}}
 @keyframes svaCardEnter{0%{opacity:0;transform:translateY(14px) scale(0.99);}100%{opacity:1;transform:translateY(0) scale(1);}}
 @keyframes svaBarFill{0%{transform:scaleX(0);}100%{transform:scaleX(1);}}
-.stButton>button{border-radius:10px!important;font-weight:600!important;transition:transform 0.14s ease,box-shadow 0.18s ease!important;}
-.stButton>button:active{transform:scale(0.98)!important;}
 .sva-banner{background:var(--secondary-background-color);border:1px solid rgba(148,163,184,0.28);border-radius:14px;padding:13px 18px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,0.04);}
 .sva-banner-title{font-size:17px;font-weight:700;letter-spacing:-0.02em;color:var(--text-color);}
 .sva-banner-sub{font-size:12px;font-weight:500;opacity:0.72;margin-top:2px;}
