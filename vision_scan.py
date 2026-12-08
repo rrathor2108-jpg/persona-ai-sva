@@ -27,14 +27,14 @@ CELEB_POOL = [
 ]
 
 class VisitorProfile(BaseModel):
-    human_detected: bool = True
+    human_detected: bool = False
     age_range: str = "24-30"
     gender: str = "Visitor"
     study_stat: int = 84
     discipline_stat: int = 81
     health_score: int = 86
     health_tip: str = "Take a 5-minute eye rest away from screens and stretch your shoulders!"
-    facial_notes: str = "Attentive gaze, poised posture"
+    facial_notes: str = "No human face detected"
     initial_vibe: str = "Focused Thinker"
     icon_twin: str = "Sundar Pichai — Tech Architect"
 
@@ -94,6 +94,11 @@ def extract_photo_telemetry(img):
     return f"Light={'Bright' if b > 135 else ('Dim' if b < 85 else 'Balanced')}({int(b)}), Sharpness={'Sharp' if c > 55 else 'Soft'}"
 
 def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True, voice_only=False):
+    if not voice_only and small_img is not None:
+        arr = np.asarray(small_img.convert("RGB"), dtype=np.float32)
+        if float(np.mean(arr)) < 35.0 or float(np.std(arr)) < 18.0:
+            return VisitorProfile(human_detected=False, facial_notes="Dark/blank surface or covered camera lens")
+
     start_t, err_msg = time.time(), ""
     telemetry = extract_photo_telemetry(small_img)
     lessons = get_calibration_lessons()
@@ -101,15 +106,15 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)." if visitor_friendly else "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
     range_hint = "68-98" if visitor_friendly else "15-98"
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
-    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Always set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy telemetry!" if voice_only else "0. HUMAN CHECK FIRST: If the photo shows an object (like a PC mouse, bottle, wall, or empty chair) instead of a human face, set human_detected=false and name the object in facial_notes."
+    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!" if voice_only else "0. STRICT HUMAN FACE CHECK FIRST: Look closely at the image. If there is NO real human face clearly visible (for example, a black sheet, blank wall, ceiling, PC mouse, hand only, or empty chair), you MUST set human_detected=false and describe the object/surface in facial_notes."
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
-        f"1. CRITICAL AGE & ROLE ACCURACY: Visitors at this school exhibition include BOTH school students (ages 11-18 in school uniform) AND adult teachers, staff, and parents (ages 24-60 in adult formal/casual attire, saree, kurti, shirt, or blazer). Do NOT default to teenager ages! Carefully inspect mature facial structure, jawline, eye contours, and adult clothing to estimate accurate 4-year age brackets (e.g., 13-15, 16-18, 26-30, 32-36, 40-45).\n"
+        f"1. CRITICAL AGE & ROLE ACCURACY: Visitors include BOTH school students (11-18 in uniform) AND adult teachers/parents (24-60 in adult attire). Inspect real facial structure and clothing for accurate 4-year age brackets.\n"
         f"2. Telemetry: {telemetry}. {score_rule}\n"
         f"3. BANNED CLICHES: NEVER mention 'sleep', 'quality sleep', or 'stay hydrated' in health_tip.\n"
-        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh, fitting match (matching their gender/vibe or inspiring energy) from diverse icons such as: {sample_celebs} (or any well-known Indian/global celebrity, athlete, actor, scientist, or entrepreneur). Never repeat the same celebrity every time.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate 4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<specific visual or vocal observation>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
+        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh match from diverse icons such as: {sample_celebs}.\n"
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<fresh 1-sentence tip>","facial_notes":"<visual observation or non-human object>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
@@ -131,6 +136,9 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         except Exception as e:
             err_msg = f"GemKey: {str(e)[:45]}"
 
+    if not voice_only and small_img is not None:
+        return VisitorProfile(human_detected=False, facial_notes=f"Vision busy ({err_msg[:35]}) — please snap photo again")
+
     q_keys = [k.strip() for k in groq_key.split(",") if k.strip()]
     random.shuffle(q_keys)
     for q_k in q_keys:
@@ -148,4 +156,4 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         except Exception as e:
             err_msg += f" | Groq: {str(e)[:55]}"
 
-    return VisitorProfile(facial_notes=err_msg if err_msg else "Fallback active")
+    return VisitorProfile(human_detected=False, facial_notes=err_msg if err_msg else "No human detected")
