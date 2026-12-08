@@ -34,8 +34,8 @@ def speak_tts(text):
     if not text or text == st.session_state.last_spoken:
         return
     st.session_state.last_spoken = text
-    clean = text.replace("\\", "").replace('"', '\\"').replace("'", "\\'").replace("\n", " ")
-    components.html(f'<script>const s=window.parent.speechSynthesis||window.speechSynthesis;s.cancel();s.resume();const m=new SpeechSynthesisUtterance("{clean}");m.lang="en-IN";m.rate=1.1;s.speak(m);</script>', height=1, width=1)
+    clean = text.replace("**", "").replace("*", "").replace("\\", "").replace('"', '\\"').replace("'", "\\'").replace("\n", " ")
+    components.html(f'<script>const w=window.parent||window,s=w.speechSynthesis;if(s){{if(!w.svaUnlock){{w.svaUnlock=()=>{{s.resume();if(w.svaPending){{const q=w.svaPending;w.svaPending="";s.speak(q);}}}};w.document.addEventListener("click",w.svaUnlock,true);}}s.cancel();s.resume();const m=new w.SpeechSynthesisUtterance("{clean}");m.rate=1.08;const vs=s.getVoices();const v=vs.find(x=>/en/i.test(x.lang));if(v)m.voice=v;w.svaPending=m;s.speak(m);setTimeout(()=>{{if(s.speaking)w.svaPending="";}},250);}}</script>', height=0, width=0)
 
 with st.sidebar:
     st.header("Persona AI")
