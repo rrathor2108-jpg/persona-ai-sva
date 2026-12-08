@@ -8,7 +8,7 @@ import time
 import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
-from PIL import Image
+from PIL import Image, ImageOps
 from styles import _get_logo
 
 STATE_FILE = os.path.join(tempfile.gettempdir(), "sva_booth_state.json")
@@ -54,10 +54,14 @@ def sync_booth_state(save=False):
 def compute_img_fingerprint(pil_img):
     if pil_img is None:
         return None
-    w, h = pil_img.size
-    face_box = pil_img.crop((int(w * 0.22), int(h * 0.15), int(w * 0.78), int(h * 0.85)))
-    arr = np.asarray(face_box.convert("L").resize((16, 16)), dtype=np.float32)
-    return (arr > float(np.mean(arr))).flatten()
+    img = ImageOps.exif_transpose(pil_img.convert("RGB"))
+    w, h = img.size
+    face_box = img.crop((int(w * 0.2), int(h * 0.12), int(w * 0.8), int(h * 0.88)))
+    gray = np.asarray(face_box.convert("L").resize((16, 16)), dtype=np.float32)
+    bits = (gray > float(np.median(gray))).astype(np.float32).flatten()
+    rgb = np.asarray(face_box.resize((16, 16)), dtype=np.float32) / 255.0
+    color_sig = np.concatenate([np.mean(rgb, axis=(0, 1)), np.std(rgb, axis=(0, 1))])
+    return {"bits": bits, "color": color_sig}
 
 def lock_spot_on_profile(pil_img, profile, vid):
     fp = compute_img_fingerprint(pil_img)
@@ -77,11 +81,16 @@ def find_spot_on_match(pil_img):
     if fp is None:
         return None
     best_match = None
-    best_dist = 65
+    best_score = 999.0
     for item in get_confirmed_cache():
-        dist = int(np.sum(fp != item["fp"]))
-        if dist < best_dist:
-            best_dist = dist
+        stored = item.get("fp")
+        if not isinstance(stored, dict):
+            continue
+        bit_dist = float(np.sum(fp["bits"] != stored["bits"]))
+        col_dist = float(np.linalg.norm(fp["color"] - stored["color"])) * 100.0
+        total_score = bit_dist + col_dist
+        if bit_dist <= 82 and col_dist <= 22.0 and total_score < best_score:
+            best_score = total_score
             best_match = (item["profile"], item["vid"])
     return best_match
 
@@ -132,7 +141,9 @@ def render_live_exhibition_feed():
 def render_admin_booth_cam(booth):
     img_buffer = st.camera_input("Press SPACEBAR (or button below) to lock visitor photo for scan")
     if img_buffer:
-        set_latest_capture(Image.open(img_buffer), is_official_scan=False)
+        img_buffer.seek(0)
+        set_latest_capture(Image.open(img_buffer).copy(), is_official_scan=False)
+        img_buffer.seek(0)
     if not booth["broadcast_live"]:
         components.html('<script>const d=window.parent.document;if(d.autoPulse){clearInterval(d.autoPulse);d.autoPulse=null;}d.keepCapturedPhoto=false;</script>', height=0, width=0)
         return img_buffer
