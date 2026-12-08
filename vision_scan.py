@@ -1,4 +1,5 @@
 import base64
+import io
 import json
 import os
 import random
@@ -93,11 +94,27 @@ def extract_photo_telemetry(img):
     b, c = float(np.mean(arr)), float(np.std(arr))
     return f"Light={'Bright' if b > 135 else ('Dim' if b < 85 else 'Balanced')}({int(b)}), Sharpness={'Sharp' if c > 55 else 'Soft'}"
 
+def _local_face_prescreen(small_img):
+    rgb = np.asarray(small_img.convert("RGB"), dtype=np.float32)
+    if float(np.mean(rgb)) < 32.0:
+        return False, "Too dark or covered camera lens"
+    if float(np.std(rgb)) < 18.0:
+        return False, "Blank or flat surface (no facial features)"
+    h, w, _ = rgb.shape
+    center = rgb[int(h * 0.12):int(h * 0.88), int(w * 0.15):int(w * 0.85)]
+    r, g, b = center[:, :, 0], center[:, :, 1], center[:, :, 2]
+    cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
+    cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
+    skin_ratio = float(np.mean((cr >= 132.0) & (cr <= 178.0) & (cb >= 76.0) & (cb <= 128.0)))
+    if skin_ratio < 0.035:
+        return False, "No human face detected in frame"
+    return True, "OK"
+
 def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=True, voice_only=False):
     if not voice_only and small_img is not None:
-        arr = np.asarray(small_img.convert("RGB"), dtype=np.float32)
-        if float(np.mean(arr)) < 35.0 or float(np.std(arr)) < 18.0:
-            return VisitorProfile(human_detected=False, facial_notes="Dark/blank surface or covered camera lens")
+        ok, reason = _local_face_prescreen(small_img)
+        if not ok:
+            return VisitorProfile(human_detected=False, facial_notes=reason)
 
     start_t, err_msg = time.time(), ""
     telemetry = extract_photo_telemetry(small_img)
@@ -106,7 +123,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)." if visitor_friendly else "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
     range_hint = "68-98" if visitor_friendly else "15-98"
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
-    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!" if voice_only else "0. STRICT HUMAN FACE CHECK FIRST: Look closely at the image. If there is NO real human face clearly visible (for example, a black sheet, blank wall, ceiling, PC mouse, hand only, or empty chair), you MUST set human_detected=false and describe the object/surface in facial_notes."
+    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!" if voice_only else "0. STRICT HUMAN FACE CHECK FIRST: Look closely at the image. If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false and describe what is actually shown in facial_notes."
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
@@ -129,15 +146,12 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             contents_payload = [detailed_prompt] if (voice_only or small_img is None) else [small_img, detailed_prompt]
             for m_name in g_models[:2]:
                 try:
-                    res = client.models.generate_content(model=m_name, contents=contents_payload, config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.95))
+                    res = client.models.generate_content(model=m_name, contents=contents_payload, config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.9))
                     return VisitorProfile.model_validate_json(res.text)
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:45]}"
         except Exception as e:
             err_msg = f"GemKey: {str(e)[:45]}"
-
-    if not voice_only and small_img is not None:
-        return VisitorProfile(human_detected=False, facial_notes=f"Vision busy ({err_msg[:35]}) — please snap photo again")
 
     q_keys = [k.strip() for k in groq_key.split(",") if k.strip()]
     random.shuffle(q_keys)
@@ -148,12 +162,22 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         try:
             from groq import Groq
             g = Groq(api_key=q_k, timeout=remaining, max_retries=0)
-            active_groq = [m.id for m in g.models.list().data if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
-            active_groq.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
-            chosen_groq = next(iter(active_groq), "openai/gpt-oss-120b")
-            gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.95)
+            all_ids = [m.id for m in g.models.list().data if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
+            if not voice_only and small_img is not None:
+                vis_models = [m for m in all_ids if any(v in m.lower() for v in ["vision", "llama-4", "scout", "maverick"])]
+                if not vis_models:
+                    continue
+                buf = io.BytesIO()
+                small_img.convert("RGB").save(buf, format="JPEG", quality=85)
+                b64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
+                msg_content = [{"type": "text", "text": detailed_prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_img}"}}]
+                gr = g.chat.completions.create(model=vis_models[0], messages=[{"role": "user", "content": msg_content}], response_format={"type": "json_object"}, temperature=0.9)
+            else:
+                all_ids.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
+                chosen_groq = next(iter(all_ids), "openai/gpt-oss-120b")
+                gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.9)
             return VisitorProfile(**json.loads(next(iter(gr.choices)).message.content))
         except Exception as e:
             err_msg += f" | Groq: {str(e)[:55]}"
 
-    return VisitorProfile(human_detected=False, facial_notes=err_msg if err_msg else "No human detected")
+    return VisitorProfile(human_detected=False, facial_notes="Please align your face in good lighting and snap again")
