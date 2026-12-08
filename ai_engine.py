@@ -79,16 +79,26 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
     random.shuffle(g_keys)
     for g_k in g_keys:
-        if time.time() - start_t > 22.0:
+        if time.time() - start_t > 24.0:
             break
         try:
             client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=7000, retry_options=types.HttpRetryOptions(attempts=1)))
-            for m_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+            live_models = [
+                m.name.replace("models/", "")
+                for m in client.models.list()
+                if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking", "2.0", "2.5"])
+            ]
+            live_models.sort(key=lambda x: (0 if "lite" in x else 1, 1 if "preview" in x else 0))
+            for m_name in live_models[:4]:
                 try:
-                    res = client.models.generate_content(model=m_name, contents=contents_payload, config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85))
+                    res = client.models.generate_content(
+                        model=m_name,
+                        contents=contents_payload,
+                        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+                    )
                     return _parse_json_safe(res.text, schema_cls), ""
                 except Exception as e:
-                    err_msg = f"Gem({m_name}): {str(e)[:45]}"
+                    err_msg = f"Gem({m_name}): {str(e)[:55]}"
         except Exception as e:
-            err_msg = f"GemKey: {str(e)[:45]}"
+            err_msg = f"GemKey: {str(e)[:55]}"
     return None, err_msg
