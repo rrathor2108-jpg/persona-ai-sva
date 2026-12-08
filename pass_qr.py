@@ -39,7 +39,7 @@ def generate_pass_png(p, vid, voice_tag, photo_img):
     draw.text((280, 192), f"Icon Twin: {twin}", fill=(37, 99, 235))
     draw.text((280, 232), f"Study Focus: {p.study_stat}%    |    Discipline: {p.discipline_stat}%    |    Vitality: {p.health_score}%", fill=(15, 23, 42))
     tip = p.health_tip
-    draw.text((280, 275), f"Insight: {tip[:62]}", fill=(51, 65, 85))
+    draw.text((280, 275), f"AI Tip: {tip[:62]}", fill=(51, 65, 85))
     if len(tip) > 62:
         draw.text((280, 300), tip[62:128], fill=(51, 65, 85))
     draw.text((280, 345), f"Observed: {p.facial_notes[:62]}", fill=(100, 116, 139))
@@ -98,6 +98,9 @@ def render_research_scoreboard(gallery):
 
 def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     st.markdown("### Chat with Your AI Twin")
+    sv = st.session_state.get("survey_data", {})
+    if sv:
+        st.caption(f"Calibrated Twin Active: **{sv.get('role')}** • Mood: **{sv.get('real_mood')}** • Style: **{sv.get('chat_style', 'Witty & Encouraging')}**")
     with st.container(height=320):
         for msg in st.session_state.get("messages", []):
             with st.chat_message(msg["role"]):
@@ -105,12 +108,13 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     if tts_enabled and st.session_state.get("messages") and st.session_state["messages"][-1]["role"] == "assistant":
         speak_fn(st.session_state["messages"][-1]["content"])
     b1, b2, b3 = st.columns(3)
-    quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and facial notes!" if b1.button("Roast my scan", use_container_width=True) else ("Give me one sharp, practical study & focus tip tailored to my current stats." if b2.button("Study tip", use_container_width=True) else ("Predict my exciting 2030 future career & superpower based on my persona and icon twin!" if b3.button("2030 Future", use_container_width=True) else None))
+    quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and survey!" if b1.button("Roast my scan", use_container_width=True) else ("Give me one sharp, practical health & study AI tip tailored to my stats." if b2.button("AI Health & Study Tip", use_container_width=True) else ("Predict my exciting 2030 future career & superpower based on my persona and icon twin!" if b3.button("2030 Future", use_container_width=True) else None))
     user_q = st.chat_input("Ask your AI Twin anything...") or quick_q
     if not user_q:
         return
     st.session_state["messages"].append({"role": "user", "content": user_q})
-    sys_prompt = f"You are the visitor's witty AI Digital Twin at Shri Vaishnav Academy, Indore. Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}. Reply in 2 complete, punchy, finished sentences. Never cut off mid-sentence."
+    cal_ctx = f" GroundTruthSurvey: Role={sv.get('role')}, Mood={sv.get('real_mood')}, Sleep={sv.get('sleep_hours')}, Study={sv.get('study_hours')}, Stress={sv.get('stress_level')}, Tone={sv.get('chat_style')}, Note={sv.get('correction')}." if sv else ""
+    sys_prompt = f"You are the visitor's AI Digital Twin at Shri Vaishnav Academy, Indore. Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}.{cal_ctx} Reply in 2 complete, punchy, finished sentences matching the requested tone. Never cut off mid-sentence."
     reply = ""
     if not instant_chat and groq_key.strip():
         q_keys = [k.strip().strip('"').strip("'") for k in groq_key.split(",") if k.strip()]
