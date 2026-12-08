@@ -7,7 +7,8 @@ import streamlit as st
 from PIL import Image
 from styles import build_card_html
 from booth_cache import get_confirmed_cache
-from pass_qr import render_research_scoreboard, render_survey_tab as _survey_ui, render_chat_hud
+from pass_qr import render_research_scoreboard, render_chat_hud
+from survey import render_survey_tab as _survey_ui
 
 @st.cache_resource
 def get_scan_gallery():
