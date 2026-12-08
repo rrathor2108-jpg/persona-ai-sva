@@ -1,10 +1,14 @@
-import base64, io, json, os, random, urllib.parse
+import base64
+import io
+import json
+import os
+import random
+import urllib.parse
 import qrcode
 import streamlit as st
 from PIL import Image, ImageDraw
 from styles import build_card_html
-from vision_scan import get_calibration_lessons, record_ai_training_feedback, extract_photo_telemetry
-from booth_cache import lock_spot_on_profile
+from vision_scan import get_calibration_lessons
 
 def _get_logo_pil(size=60):
     for fn in os.listdir("."):
@@ -91,34 +95,6 @@ def render_research_scoreboard(gallery):
     c2.metric("Calibrated Accuracy", f"{acc_pct}%", f"{rated} Human-Verified")
     c3.metric("Avg Crowd Vitality", f"{avg_vitality}%")
     c4.metric("AI Lessons Learned", f"{len(get_calibration_lessons())} Rules")
-
-def render_survey_tab(save_fn, gallery):
-    st.subheader("Human-in-the-Loop AI Calibration Survey")
-    st.caption("Compare the AI's raw camera impression against your real ground truth to calibrate future predictions.")
-    p = st.session_state.get("profile")
-    if not p:
-        st.info("Run a scan in **Tab 1** first so you have a live AI prediction to calibrate!")
-        return
-    with st.form("calibration_form"):
-        c1, c2 = st.columns(2)
-        with c1:
-            accuracy = st.radio("1. How accurate was the AI's initial guess?", ["Spot-On!", "Close, slight miss", "Way Off!"], horizontal=True)
-            role = st.selectbox("2. Real Group:", ["School Student (11-18)", "Teacher / Judge (28-60)", "Parent / Guest (30-60)", "College Student (18-24)"])
-            gender = st.radio("3. Gender:", ["Male", "Female"], horizontal=True)
-        with c2:
-            real_mood = st.selectbox("4. Real Mood Right Now:", ["Energetic & Excited", "Calm & Focused", "Tired / Need Chai", "Curious / Exploring"])
-            sleep_hours = st.select_slider("5. Last Night's Sleep:", options=["< 5 hrs", "6 hrs", "7 hrs", "8+ hrs"], value="7 hrs")
-            visual_cues = st.multiselect("6. Visible Cues:", ["Glasses", "School Uniform", "Big Smile", "Serious Face", "Bright Lighting"])
-        correction = st.text_input("7. Optional Note for the AI (e.g., 'I am 34 years old'):", placeholder="Help calibrate the model...")
-        if st.form_submit_button("Submit & Train AI", type="primary", use_container_width=True):
-            survey_dict = {"accuracy": accuracy, "role": role, "gender": gender, "real_mood": real_mood, "sleep_hours": sleep_hours, "visual_cues": ", ".join(visual_cues) or "None", "correction": correction}
-            st.session_state["survey_data"] = survey_dict
-            telemetry = extract_photo_telemetry(st.session_state.get("visitor_photo"))
-            sync_status = record_ai_training_feedback(p, telemetry, survey_dict)
-            save_fn(p, st.session_state["visitor_id"], st.session_state.get("visitor_photo"), accuracy=accuracy, voice_tag=st.session_state.get("voice_summary", "VISUAL SCAN"), sleep_hrs=sleep_hours)
-            if "Spot-On" in accuracy:
-                lock_spot_on_profile(st.session_state.get("visitor_photo"), p, st.session_state["visitor_id"])
-            st.success(f"Calibration recorded! ({sync_status}) — Check Tab 1 to see your Before vs. After comparison box!")
 
 def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     st.markdown("### Chat with Your AI Twin")
