@@ -146,12 +146,7 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     if not user_q:
         return
     st.session_state["messages"].append({"role": "user", "content": user_q})
-    sys_prompt = (
-        f"You are the visitor's witty AI Digital Twin at Shri Vaishnav Academy, Indore. "
-        f"Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, "
-        f"Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}. "
-        f"Reply in 2 complete, punchy, finished sentences. Never cut off mid-sentence."
-    )
+    sys_prompt = f"You are the visitor's witty AI Digital Twin at Shri Vaishnav Academy, Indore. Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}. Reply in 2 complete, punchy, finished sentences. Never cut off mid-sentence."
     reply = ""
     if not instant_chat and groq_key.strip():
         q_keys = [k.strip().strip('"').strip("'") for k in groq_key.split(",") if k.strip()]
@@ -160,12 +155,9 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
             try:
                 from groq import Groq
                 g = Groq(api_key=q_k, timeout=8.0, max_retries=0)
-                res = g.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_q}],
-                    max_tokens=220,
-                    temperature=0.85,
-                )
+                active = [m.id for m in g.models.list().data if not any(b in m.id.lower() for b in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
+                active.sort(key=lambda x: 0 if ("120b" in x or "70b" in x or "32b" in x) else 1)
+                res = g.chat.completions.create(model=active[0] if active else "openai/gpt-oss-120b", messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_q}], max_tokens=220, temperature=0.85)
                 reply = res.choices[0].message.content.strip()
                 if reply:
                     break
