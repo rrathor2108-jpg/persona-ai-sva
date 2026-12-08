@@ -169,3 +169,9 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
                 msg_content = [{"type": "text", "text": detailed_prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_img}"}}]
                 gr = g.chat.completions.create(model="meta-llama/llama-4-scout-17b-16e-instruct", messages=[{"role": "user", "content": msg_content}], response_format={"type": "json_object"}, temperature=0.9)
             else:
+                gr = g.chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.9)
+            return VisitorProfile(**json.loads(next(iter(gr.choices)).message.content))
+        except Exception as e:
+            err_msg += f" | Groq: {str(e)[:55]}"
+
+    return VisitorProfile(human_detected=False, facial_notes=err_msg if err_msg else "Please align your face in good lighting and snap again")
