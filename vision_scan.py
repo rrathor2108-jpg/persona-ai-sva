@@ -70,7 +70,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     mode_rule = (
         "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!"
         if voice_only else
-        "0. STRICT HUMAN FACE CHECK FIRST: Look closely at the image. If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false and describe what is shown in facial_notes."
+        "0. STRICT HUMAN FACE & PRIMARY SUBJECT CHECK: Look closely at the image. If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false. If multiple people or partial background bodies appear, IGNORE everyone in the background and analyze ONLY the primary person closest to the center foreground."
     )
 
     detailed_prompt = (
@@ -82,7 +82,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
         f"2. Telemetry: {telemetry}. {score_rule}\n"
         f"3. HYPER-SPECIFIC INSIGHT RULE: Write 1 crisp, practical micro-habit directly tied to what you observed in facial_notes and vocal energy (e.g., if wearing glasses -> 20-20-20 eye relaxation; if serious/intense -> 3 deep box-breaths; if high energy -> 25-min deep-work sprint; if tired eyes -> sunlight + posture reset). NEVER give generic diet advice like 'eat leafy greens', 'sleep', or 'stay hydrated'.\n"
         f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh match fitting their gender and energy from diverse icons such as: {sample_celebs}.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<specific 1-sentence cue-based insight>","facial_notes":"<visual observation or non-human object>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<specific 1-sentence cue-based insight>","facial_notes":"<visual observation of center subject only>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     profile, err_msg = query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, VisitorProfile, voice_only=voice_only)
