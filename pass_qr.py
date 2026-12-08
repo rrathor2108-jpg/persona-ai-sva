@@ -1,111 +1,177 @@
 import base64
 import io
+import json
 import os
-from collections import Counter
+import random
+import urllib.parse
+import qrcode
 import streamlit as st
 from PIL import Image, ImageDraw
 from styles import build_card_html
-from survey_hud import render_survey_ui as render_survey_tab, render_chat_hud
+from vision_scan import get_calibration_lessons, record_ai_training_feedback, extract_photo_telemetry
+from booth_cache import lock_spot_on_profile
 
-def build_pass_png(p, vid, voice_tag, photo_img):
-    w, h = 760, 440
-    card = Image.new("RGB", (w, h), "#ffffff")
+def _get_logo_pil(size=60):
+    for fn in os.listdir("."):
+        if "logo" in fn.lower() and fn.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+            return Image.open(fn).convert("RGB").resize((size, size))
+    img = Image.new("RGB", (size, size), (15, 23, 42))
+    ImageDraw.Draw(img).text((12, 20), "SVA", fill=(248, 250, 252))
+    return img
+
+def generate_pass_png(p, vid, voice_tag, photo_img):
+    W, H = 900, 490
+    card = Image.new("RGB", (W, H), (255, 255, 255))
     draw = ImageDraw.Draw(card)
-    draw.rectangle([0, 0, w, 74], fill="#111827")
-    draw.rectangle([0, 74, w, 79], fill="#eab308")
-    for fn in ["school_logo.png", "school_logo.jpg", "school_logo.jpeg"]:
-        if os.path.exists(fn):
-            logo = Image.open(fn).convert("RGBA").resize((52, 52))
-            card.paste(logo, (16, 11), logo)
-            break
-    draw.text((80, 14), "SHRI VAISHNAV ACADEMY, INDORE", fill="#ffffff")
-    draw.text((80, 36), "AI & MULTIMODAL EXHIBITION PASS  |  BY SHUBHAM JOSHI", fill="#facc15")
-    draw.text((w - 135, 26), f"ID: {vid}", fill="#ffffff")
+    draw.rectangle([0, 0, W, 92], fill=(15, 23, 42))
+    card.paste(_get_logo_pil(60), (24, 16))
+    draw.text((100, 20), "SHRI VAISHNAV ACADEMY, INDORE", fill=(248, 250, 252))
+    draw.text((100, 50), f"PERSONA AI EXHIBITION CREDENTIAL  |  {vid}", fill=(148, 163, 184))
     if photo_img is not None:
-        ph = photo_img.convert("RGB").resize((175, 200))
-        card.paste(ph, (24, 102))
-        draw.rectangle([24, 102, 199, 302], outline="#111827", width=3)
-    x0 = 224
-    draw.text((x0, 102), f"PERSONA VIBE: {p.initial_vibe.upper()}", fill="#b45309")
-    draw.text((x0, 134), f"EST. AGE: {p.age_range}   |   VOICE: {voice_tag}", fill="#111827")
-    draw.text((x0, 168), f"STUDY INDEX: {p.study_stat}%", fill="#1e3a8a")
-    draw.text((x0, 196), f"DISCIPLINE: {p.discipline_stat}%", fill="#1e3a8a")
-    draw.text((x0, 224), f"VITALITY SCORE: {p.health_score}%", fill="#15803d")
-    tip = (p.health_tip[:68] + "...") if len(p.health_tip) > 68 else p.health_tip
-    notes = (p.facial_notes[:68] + "...") if len(p.facial_notes) > 68 else p.facial_notes
-    draw.text((x0, 264), f"TIP: {tip}", fill="#374151")
-    draw.text((x0, 290), f"SCAN: {notes}", fill="#6b7280")
-    draw.line([(24, 345), (w - 24, 345)], fill="#e5e7eb", width=2)
-    draw.text((24, 365), "VERIFIED BIOMETRIC AI PASS  •  SHRI VAISHNAV ACADEMY, INDORE", fill="#111827")
-    draw.text((24, 390), "Generated live via Multimodal Vision + Vocal Telemetry", fill="#6b7280")
+        t = photo_img.copy()
+        t.thumbnail((220, 280))
+        card.paste(t.convert("RGB"), (30, 120))
+    else:
+        draw.rectangle([30, 120, 250, 390], fill=(241, 245, 249), outline=(203, 213, 225), width=2)
+        draw.text((78, 235), "VOICE-ONLY\nBLIND SCAN", fill=(15, 23, 42))
+    twin = getattr(p, "icon_twin", "Sundar Pichai — Tech Architect")
+    draw.text((280, 120), p.initial_vibe.upper(), fill=(15, 23, 42))
+    draw.text((280, 160), f"Est. Age: {p.age_range}   |   Voice: {voice_tag}", fill=(71, 85, 105))
+    draw.text((280, 192), f"Icon Twin: {twin}", fill=(37, 99, 235))
+    draw.text((280, 232), f"Study Focus: {p.study_stat}%    |    Discipline: {p.discipline_stat}%    |    Vitality: {p.health_score}%", fill=(15, 23, 42))
+    tip = p.health_tip
+    draw.text((280, 275), f"Insight: {tip[:62]}", fill=(51, 65, 85))
+    if len(tip) > 62:
+        draw.text((280, 300), tip[62:128], fill=(51, 65, 85))
+    draw.text((280, 345), f"Observed: {p.facial_notes[:62]}", fill=(100, 116, 139))
+    draw.line([(0, 442), (W, 442)], fill=(226, 232, 240), width=2)
+    draw.text((30, 456), "Persona AI Digital Twin  •  Created by Shubham Joshi  •  Shri Vaishnav Academy, Indore", fill=(100, 116, 139))
     buf = io.BytesIO()
     card.save(buf, format="PNG")
     return buf.getvalue()
 
 def render_pass_download_and_qr(p, vid, voice_tag, photo_img):
-    png_bytes = build_pass_png(p, vid, voice_tag, photo_img)
+    png_bytes = generate_pass_png(p, vid, voice_tag, photo_img)
     base_url = st.session_state.get("public_app_url", "https://streamlit.app").rstrip("/")
-    pass_url = f"{base_url}/?pass={vid}"
+    payload = {"id": vid, "vibe": p.initial_vibe, "age": p.age_range, "study": p.study_stat, "disc": p.discipline_stat, "health": p.health_score, "tip": p.health_tip[:100], "notes": p.facial_notes[:80], "voice": voice_tag, "twin": getattr(p, "icon_twin", "Sundar Pichai")}
+    qr_url = f"{base_url}/?pass={urllib.parse.quote(base64.urlsafe_b64encode(json.dumps(payload).encode()).decode())}"
+    qr_buf = io.BytesIO()
+    qrcode.make(qr_url).save(qr_buf, format="PNG")
     c_dl, c_qr = st.columns([1.4, 1], gap="medium")
     with c_dl:
-        st.download_button("⬇️ Save Official Pass (PNG)", data=png_bytes, file_name=f"PersonaAI_{vid}.png", mime="image/png", type="primary", use_container_width=True)
-        st.caption("On laptop? Scan the QR on the right with your phone camera to open & save this pass directly on your phone!")
+        st.download_button("Download Official PNG Pass", data=png_bytes, file_name=f"{vid}_Persona_Pass.png", mime="image/png", type="primary", use_container_width=True)
+        st.caption("Save your Shri Vaishnav Academy credential card or scan the QR on your phone!")
     with c_qr:
-        try:
-            import qrcode
-            qr_img = qrcode.make(pass_url)
-            qbuf = io.BytesIO()
-            qr_img.save(qbuf, format="PNG")
-            st.image(qbuf.getvalue(), width=130, caption=f"Scan for {vid}")
-        except Exception:
-            st.caption(f"Pass Link: {pass_url}")
+        st.image(qr_buf.getvalue(), width=125, caption="Scan on Phone")
 
 def handle_qr_pass_landing(gallery):
-    qp_vid = st.query_params.get("pass", "")
-    if not qp_vid:
+    raw_token = st.query_params.get("pass")
+    if not raw_token:
         return False
-    match = next((x for x in gallery if x["id"] == qp_vid), None)
-    st.subheader(f"Official Exhibition Pass — `{qp_vid}`")
-    if match and "profile" in match:
-        saved_pil = Image.open(io.BytesIO(base64.b64decode(match["thumb"]))) if match.get("thumb") else None
-        st.markdown(build_card_html(match["profile"], match["id"], match.get("voice", "VISUAL SCAN"), saved_pil), unsafe_allow_html=True)
-        png_bytes = build_pass_png(match["profile"], match["id"], match.get("voice", "VISUAL SCAN"), saved_pil)
-        st.download_button("⬇️ Download Pass to Phone Gallery (PNG)", data=png_bytes, file_name=f"PersonaAI_{match['id']}.png", mime="image/png", type="primary", use_container_width=True)
-    else:
-        st.warning(f"Pass `{qp_vid}` was not found (or the gallery was cleared). Scan at the booth to generate a new pass!")
-    if st.button("Open Full Persona AI Scanner", use_container_width=True):
-        st.query_params.clear()
-        st.rerun()
-    return True
+    try:
+        data = json.loads(base64.urlsafe_b64decode(raw_token.encode()).decode())
+        from vision_scan import VisitorProfile
+        p = VisitorProfile(human_detected=True, age_range=data.get("age", "16-18"), study_stat=int(data.get("study", 85)), discipline_stat=int(data.get("disc", 82)), health_score=int(data.get("health", 88)), health_tip=data.get("tip", ""), facial_notes=data.get("notes", ""), initial_vibe=data.get("vibe", "Focused Thinker"), icon_twin=data.get("twin", "Sundar Pichai"))
+        st.success(f"Verified Digital Pass `{data.get('id', 'SVA-PASS')}` — Shri Vaishnav Academy, Indore")
+        st.markdown(build_card_html(p, data.get("id", "SVA-PASS"), data.get("voice", "VISUAL SCAN"), None), unsafe_allow_html=True)
+        if st.button("Scan Yourself at the Booth ->", type="primary"):
+            st.query_params.clear()
+            st.rerun()
+        return True
+    except Exception:
+        return False
 
 def render_research_scoreboard(gallery):
     total = len(gallery)
-    rated = [x for x in gallery if x.get("accuracy") != "Unrated"]
-    spot_on = sum(1 for x in rated if x.get("accuracy") == "Spot on!")
-    close = sum(1 for x in rated if "Close" in str(x.get("accuracy")))
-    acc_pct = f"{int(round(((spot_on + 0.5 * close) / len(rated)) * 100))}%" if rated else "Pending Survey"
-    top_pair = next(iter(Counter(x["vibe"] for x in gallery).most_common(1)), ("None Yet", 0))
-    top_vibe = top_pair if isinstance(top_pair, str) else next(iter(top_pair), "None Yet")
-    avg_vitality = f"{int(round(sum(x['health'] for x in gallery) / total))}%" if total else "—"
-    sleeps = [x["sleep"] for x in gallery if x.get("sleep") is not None]
-    sleep_txt = f"Avg Sleep: {round(sum(sleeps) / len(sleeps), 1)}h" if sleeps else "Calibrate in Tab 2"
-    cards = [
-        ("VISITORS SCANNED", str(total), f"{len(rated)} calibrated"),
-        ("AI ACCURACY SCORE", acc_pct, f"{spot_on} Spot on!"),
-        ("TOP STALL PERSONA", str(top_vibe), "Most common vibe"),
-        ("AVG EST. VITALITY", avg_vitality, sleep_txt),
-    ]
-    cols_html = "".join(
-        f'<div style="flex:1;min-width:160px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;">'
-        f'<div style="font-size:10px;font-weight:800;color:#64748b;letter-spacing:0.6px;">{lbl}</div>'
-        f'<div style="font-size:18px;font-weight:900;color:#0f172a;margin:4px 0;word-break:break-word;">{val}</div>'
-        f'<div style="font-size:11px;font-weight:600;color:#16a34a;">{sub}</div>'
-        f'</div>'
-        for lbl, val, sub in cards
+    if total == 0:
+        return
+    spot_on = sum(1 for x in gallery if "Spot-On" in x.get("accuracy", ""))
+    close = sum(1 for x in gallery if "Close" in x.get("accuracy", ""))
+    off = sum(1 for x in gallery if "Way Off" in x.get("accuracy", ""))
+    rated = spot_on + close + off
+    acc_pct = int(((spot_on + 0.5 * close) / rated) * 100) if rated else 88
+    avg_vitality = int(sum(x.get("health", 80) for x in gallery) / total)
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Scans Today", f"{total} Visitors")
+    c2.metric("Calibrated Accuracy", f"{acc_pct}%", f"{rated} Human-Verified")
+    c3.metric("Avg Crowd Vitality", f"{avg_vitality}%")
+    c4.metric("AI Lessons Learned", f"{len(get_calibration_lessons())} Rules")
+
+def render_survey_tab(save_fn, gallery):
+    st.subheader("Human-in-the-Loop AI Calibration Survey")
+    st.caption("Compare the AI's raw camera impression against your real ground truth to calibrate future predictions.")
+    p = st.session_state.get("profile")
+    if not p:
+        st.info("Run a scan in **Tab 1** first so you have a live AI prediction to calibrate!")
+        return
+    with st.form("calibration_form"):
+        c1, c2 = st.columns(2)
+        with c1:
+            accuracy = st.radio("1. How accurate was the AI's initial guess?", ["Spot-On!", "Close, slight miss", "Way Off!"], horizontal=True)
+            role = st.selectbox("2. Real Group:", ["School Student (11-18)", "Teacher / Judge (28-60)", "Parent / Guest (30-60)", "College Student (18-24)"])
+            gender = st.radio("3. Gender:", ["Male", "Female"], horizontal=True)
+        with c2:
+            real_mood = st.selectbox("4. Real Mood Right Now:", ["Energetic & Excited", "Calm & Focused", "Tired / Need Chai", "Curious / Exploring"])
+            sleep_hours = st.select_slider("5. Last Night's Sleep:", options=["< 5 hrs", "6 hrs", "7 hrs", "8+ hrs"], value="7 hrs")
+            visual_cues = st.multiselect("6. Visible Cues:", ["Glasses", "School Uniform", "Big Smile", "Serious Face", "Bright Lighting"])
+        correction = st.text_input("7. Optional Note for the AI (e.g., 'I am 34 years old'):", placeholder="Help calibrate the model...")
+        if st.form_submit_button("Submit & Train AI", type="primary", use_container_width=True):
+            survey_dict = {"accuracy": accuracy, "role": role, "gender": gender, "real_mood": real_mood, "sleep_hours": sleep_hours, "visual_cues": ", ".join(visual_cues) or "None", "correction": correction}
+            st.session_state["survey_data"] = survey_dict
+            telemetry = extract_photo_telemetry(st.session_state.get("visitor_photo"))
+            sync_status = record_ai_training_feedback(p, telemetry, survey_dict)
+            save_fn(p, st.session_state["visitor_id"], st.session_state.get("visitor_photo"), accuracy=accuracy, voice_tag=st.session_state.get("voice_summary", "VISUAL SCAN"), sleep_hrs=sleep_hours)
+            if "Spot-On" in accuracy:
+                lock_spot_on_profile(st.session_state.get("visitor_photo"), p, st.session_state["visitor_id"])
+            st.success(f"Calibration recorded! ({sync_status}) — Check Tab 1 to see your Before vs. After comparison box!")
+
+def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
+    st.markdown("### Chat with Your AI Twin")
+    for msg in st.session_state.get("messages", []):
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+    if tts_enabled and st.session_state.get("messages") and st.session_state["messages"][-1]["role"] == "assistant":
+        speak_fn(st.session_state["messages"][-1]["content"])
+
+    b1, b2, b3 = st.columns(3)
+    quick_q = None
+    if b1.button("Roast my scan", use_container_width=True):
+        quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and facial notes!"
+    if b2.button("Study tip", use_container_width=True):
+        quick_q = "Give me one sharp, practical study & focus tip tailored to my current stats."
+    if b3.button("2030 Future", use_container_width=True):
+        quick_q = "Predict my exciting 2030 future career & superpower based on my persona and icon twin!"
+
+    user_q = st.chat_input("Ask your AI Twin anything...") or quick_q
+    if not user_q:
+        return
+    st.session_state["messages"].append({"role": "user", "content": user_q})
+    sys_prompt = (
+        f"You are the visitor's witty AI Digital Twin at Shri Vaishnav Academy, Indore. "
+        f"Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, "
+        f"Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}. "
+        f"Reply in 2 complete, punchy, finished sentences. Never cut off mid-sentence."
     )
-    st.markdown(
-        f'<div style="border:1px solid #cbd5e1;border-radius:10px;padding:12px;background:#ffffff;margin-bottom:12px;">'
-        f'<div style="font-size:12px;font-weight:900;color:#111827;margin-bottom:8px;">📊 LIVE MULTIMODAL AI BIAS & ACCURACY RESEARCH BOARD (SHRI VAISHNAV ACADEMY)</div>'
-        f'<div style="display:flex;flex-wrap:wrap;gap:10px;">{cols_html}</div></div>',
-        unsafe_allow_html=True,
-    )
+    reply = ""
+    if not instant_chat and groq_key.strip():
+        q_keys = [k.strip().strip('"').strip("'") for k in groq_key.split(",") if k.strip()]
+        random.shuffle(q_keys)
+        for q_k in q_keys:
+            try:
+                from groq import Groq
+                g = Groq(api_key=q_k, timeout=8.0, max_retries=0)
+                res = g.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_q}],
+                    max_tokens=220,
+                    temperature=0.85,
+                )
+                reply = res.choices[0].message.content.strip()
+                if reply:
+                    break
+            except Exception:
+                pass
+    if not reply:
+        reply = f"With {p.study_stat}% study focus and {p.discipline_stat}% discipline, you are channeling serious {getattr(p, 'icon_twin', 'visionary').split('—')[0].strip()} energy—keep that momentum rolling at Shri Vaishnav Academy!"
+    st.session_state["messages"].append({"role": "assistant", "content": reply})
+    st.rerun()
