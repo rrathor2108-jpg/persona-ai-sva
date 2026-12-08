@@ -62,27 +62,37 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
     return push_lessons_to_github(lessons)
 
 def _parse_json_safe(raw_text, schema_cls):
-    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
-    return schema_cls(**json.loads(cleaned))
+    m = re.search(r"\{.*\}", raw_text, re.DOTALL)
+    if not m:
+        raise ValueError("No JSON object in model reply")
+    return schema_cls(**json.loads(m.group(0)))
+
+def _clean_keys(raw_str):
+    cleaned = []
+    for k in re.split(r"[,\n\r]+", raw_str or ""):
+        k2 = k.strip().strip('"').strip("'").strip()
+        if k2:
+            cleaned.append(k2)
+    return cleaned
 
 def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schema_cls, voice_only=False):
     start_t = time.time()
     err_msg = ""
-    if voice_only or small_img is None:
-        contents_payload = [detailed_prompt]
-    else:
+    parts = []
+    if not voice_only and small_img is not None:
         buf = io.BytesIO()
         small_img.convert("RGB").save(buf, format="JPEG", quality=85)
-        img_part = types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
-        contents_payload = [img_part, detailed_prompt]
+        parts.append(types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg"))
+    parts.append(types.Part.from_text(text=detailed_prompt))
+    user_content = types.Content(role="user", parts=parts)
 
-    g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
+    g_keys = _clean_keys(gemini_key)
     random.shuffle(g_keys)
     for g_k in g_keys:
         if time.time() - start_t > 24.0:
             break
         try:
-            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=7000, retry_options=types.HttpRetryOptions(attempts=1)))
+            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=8000, retry_options=types.HttpRetryOptions(attempts=1)))
             live_models = [
                 m.name.replace("models/", "")
                 for m in client.models.list()
@@ -93,12 +103,12 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
                 try:
                     res = client.models.generate_content(
                         model=m_name,
-                        contents=contents_payload,
-                        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.85),
+                        contents=[user_content],
+                        config=types.GenerateContentConfig(temperature=0.85),
                     )
                     return _parse_json_safe(res.text, schema_cls), ""
                 except Exception as e:
-                    err_msg = f"Gem({m_name}): {str(e)[:55]}"
+                    err_msg = f"Gem({m_name}): {str(e)}"
         except Exception as e:
-            err_msg = f"GemKey: {str(e)[:55]}"
+            err_msg = f"GemKey: {str(e)}"
     return None, err_msg
