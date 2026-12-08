@@ -92,14 +92,26 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
         if time.time() - start_t > 24.0:
             break
         try:
-            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=8000, retry_options=types.HttpRetryOptions(attempts=1)))
-            live_models = [
-                m.name.replace("models/", "")
-                for m in client.models.list()
-                if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking", "2.0", "2.5"])
-            ]
-            live_models.sort(key=lambda x: (0 if "lite" in x else 1, 1 if "preview" in x else 0))
-            for m_name in live_models[:4]:
+            is_vertex = g_k.startswith("AQ.")
+            client = genai.Client(
+                vertexai=is_vertex,
+                api_key=g_k,
+                http_options=types.HttpOptions(timeout=8000, retry_options=types.HttpRetryOptions(attempts=1)),
+            )
+            models_to_try = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+            if not is_vertex:
+                try:
+                    live = [
+                        m.name.replace("models/", "")
+                        for m in client.models.list()
+                        if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking", "2.0"])
+                    ]
+                    live.sort(key=lambda x: (0 if "lite" in x else 1, 1 if "preview" in x else 0))
+                    if live:
+                        models_to_try = live[:3]
+                except Exception:
+                    pass
+            for m_name in models_to_try:
                 try:
                     res = client.models.generate_content(
                         model=m_name,
