@@ -3,6 +3,7 @@ import io
 import json
 import os
 import random
+import re
 import tempfile
 import time
 import urllib.request
@@ -73,6 +74,10 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
         pass
     return push_lessons_to_github(lessons)
 
+def _parse_json_safe(raw_text, schema_cls):
+    cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
+    return schema_cls(**json.loads(cleaned))
+
 def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schema_cls, voice_only=False):
     start_t = time.time()
     err_msg = ""
@@ -84,13 +89,13 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
         if time.time() - start_t > 24.0:
             break
         try:
-            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=6500, retry_options=types.HttpRetryOptions(attempts=1)))
+            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=7000, retry_options=types.HttpRetryOptions(attempts=1)))
             live_models = [
                 m.name.replace("models/", "")
                 for m in client.models.list()
                 if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking", "2.0"])
             ]
-            live_models.sort(key=lambda x: (0 if "lite" in x else 1, 1 if "preview" in x else 0))
+            live_models.sort(key=lambda x: (0 if "2.5-flash" in x else 1, 0 if "lite" in x else 1))
             if not live_models:
                 live_models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
             for m_name in live_models[:4]:
@@ -100,14 +105,13 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
                         contents=contents_payload,
                         config=types.GenerateContentConfig(
                             response_mime_type="application/json",
-                            response_schema=schema_cls,
                             temperature=0.85,
                         ),
                     )
-                    return schema_cls.model_validate_json(res.text), ""
+                    return _parse_json_safe(res.text, schema_cls), ""
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:50]}"
-                    if any(code in str(e).lower() for code in ["api_key", "invalid", "permission"]):
+                    if any(code in str(e).lower() for code in ["api_key", "invalid_api_key", "permission"]):
                         break
         except Exception as e:
             err_msg = f"GemKey: {str(e)[:50]}"
@@ -152,7 +156,7 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
                     response_format={"type": "json_object"},
                     temperature=0.85,
                 )
-            return schema_cls(**json.loads(next(iter(gr.choices)).message.content)), ""
+            return _parse_json_safe(next(iter(gr.choices)).message.content, schema_cls), ""
         except Exception as e:
             err_msg += f" | Groq: {str(e)[:55]}"
 
