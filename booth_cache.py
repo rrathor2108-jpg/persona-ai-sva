@@ -2,6 +2,7 @@ import base64
 import io
 import json
 import os
+import pickle
 import tempfile
 import time
 import numpy as np
@@ -11,10 +12,24 @@ from PIL import Image
 from styles import _get_logo
 
 STATE_FILE = os.path.join(tempfile.gettempdir(), "sva_booth_state.json")
+CACHE_FILE = os.path.join(tempfile.gettempdir(), "sva_spot_on_cache.pkl")
 
 @st.cache_resource
 def get_confirmed_cache():
+    if os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "rb") as f:
+                return pickle.load(f)
+        except Exception:
+            pass
     return []
+
+def _save_confirmed_cache(cache):
+    try:
+        with open(CACHE_FILE, "wb") as f:
+            pickle.dump(cache, f)
+    except Exception:
+        pass
 
 @st.cache_resource
 def get_booth_state():
@@ -39,7 +54,9 @@ def sync_booth_state(save=False):
 def compute_img_fingerprint(pil_img):
     if pil_img is None:
         return None
-    arr = np.asarray(pil_img.convert("L").resize((16, 16)), dtype=np.float32)
+    w, h = pil_img.size
+    face_box = pil_img.crop((int(w * 0.22), int(h * 0.15), int(w * 0.78), int(h * 0.85)))
+    arr = np.asarray(face_box.convert("L").resize((16, 16)), dtype=np.float32)
     return (arr > float(np.mean(arr))).flatten()
 
 def lock_spot_on_profile(pil_img, profile, vid):
@@ -50,17 +67,23 @@ def lock_spot_on_profile(pil_img, profile, vid):
     for i, item in enumerate(cache):
         if item.get("vid") == vid:
             cache[i] = {"fp": fp, "profile": profile, "vid": vid}
+            _save_confirmed_cache(cache)
             return
     cache.insert(0, {"fp": fp, "profile": profile, "vid": vid})
+    _save_confirmed_cache(cache)
 
 def find_spot_on_match(pil_img):
     fp = compute_img_fingerprint(pil_img)
     if fp is None:
         return None
+    best_match = None
+    best_dist = 65
     for item in get_confirmed_cache():
-        if int(np.sum(fp != item["fp"])) <= 42:
-            return (item["profile"], item["vid"])
-    return None
+        dist = int(np.sum(fp != item["fp"]))
+        if dist < best_dist:
+            best_dist = dist
+            best_match = (item["profile"], item["vid"])
+    return best_match
 
 def set_latest_capture(pil_img, is_official_scan=False):
     if pil_img is None:
