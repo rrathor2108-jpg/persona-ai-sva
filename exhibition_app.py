@@ -8,6 +8,7 @@ from vision_scan import VisitorProfile, run_vision_scan
 from booth_cache import get_confirmed_cache, sync_booth_state, set_latest_capture, get_live_booth_pil, render_live_exhibition_feed, find_spot_on_match, render_admin_booth_cam, render_voice_widget, watch_public_status
 from gallery import get_scan_gallery, save_scan_to_gallery, render_survey_tab, render_gallery_tab, analyze_voice, render_chat_panel
 from pass_qr import render_pass_download_and_qr, handle_qr_pass_landing
+from chatbot_raw import render_raw_chatbot_tab
 
 st.set_page_config(page_title="Persona AI - By Shubham Joshi | Shri Vaishnav Academy, Indore", layout="wide")
 st.markdown(CSS_STYLES, unsafe_allow_html=True)
@@ -27,13 +28,14 @@ for k, v in {"step": "scan", "profile": None, "visitor_photo": None, "voice_summ
 
 def reset_visitor():
     st.session_state.update({"step": "scan", "profile": None, "visitor_photo": None, "voice_summary": "BALANCED", "visitor_id": f"SVA-{random.randint(1000, 9999)}", "messages": [], "survey_data": {}, "last_spoken": ""})
+    st.session_state.pop("raw_chat_messages", None)
 
 def speak_tts(text):
     if not text or text == st.session_state.last_spoken:
         return
     st.session_state.last_spoken = text
-    clean = text.replace('"', '\\"').replace("\n", " ")
-    components.html(f'<script>window.parent.speechSynthesis.cancel();const m=new SpeechSynthesisUtterance("{clean}");m.rate=1.15;window.parent.speechSynthesis.speak(m);</script>', height=0, width=0)
+    clean = text.replace("\\", "").replace('"', '\\"').replace("'", "\\'").replace("\n", " ")
+    components.html(f'<script>const s=window.parent.speechSynthesis||window.speechSynthesis;s.cancel();s.resume();const m=new SpeechSynthesisUtterance("{clean}");m.lang="en-IN";m.rate=1.1;s.speak(m);</script>', height=1, width=1)
 
 with st.sidebar:
     st.header("Persona AI")
@@ -79,7 +81,12 @@ if booth["maintenance"] and not is_admin:
     render_gallery_tab(is_admin)
     st.stop()
 
-tab_scan, tab_survey, tab_gallery = st.tabs(["1. AI Persona Scanner", "2. Calibration Survey", f"3. Previous Scans & Feedback ({len(get_scan_gallery())})"])
+tab_scan, tab_raw_chat, tab_survey, tab_gallery = st.tabs([
+    "1. AI Persona Scanner",
+    "2. Raw AI Chatbot",
+    "3. Calibration Survey",
+    f"4. Previous Scans & Feedback ({len(get_scan_gallery())})",
+])
 
 with tab_scan:
     if st.session_state.step == "scan":
@@ -140,7 +147,7 @@ with tab_scan:
                         st.warning(f"🤖 **No Human Face Detected!** ({st.session_state.profile.facial_notes}) — Nice try, step in front of the camera for a real scan!")
                         st.stop()
                     save_scan_to_gallery(st.session_state.profile, st.session_state.visitor_id, raw_img, voice_tag=tag)
-                    st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 2: Calibration Survey** to see your Before vs. After calibration, or ask me anything right now!"}]
+                    st.session_state.messages = [{"role": "assistant", "content": "Scan complete! Fill out **Tab 3: Calibration Survey** to see your Before vs. After calibration, or ask me anything right now!"}]
                     st.session_state.step = "chat"
                     st.rerun()
     elif st.session_state.step in ["survey", "chat"]:
@@ -152,6 +159,9 @@ with tab_scan:
             render_pass_download_and_qr(p, st.session_state.visitor_id, st.session_state.voice_summary, st.session_state.visitor_photo)
         with right_col:
             render_chat_panel(p, tts_enabled, instant_chat, groq_key, api_key, speak_tts)
+
+with tab_raw_chat:
+    render_raw_chatbot_tab(tts_enabled, instant_chat, groq_key, speak_tts)
 
 with tab_survey:
     render_survey_tab()
