@@ -94,7 +94,7 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
         try:
             client = genai.Client(
                 api_key=g_k,
-                http_options=types.HttpOptions(timeout=8000, retry_options=types.HttpRetryOptions(attempts=1)),
+                http_options=types.HttpOptions(timeout=23000, retry_options=types.HttpRetryOptions(attempts=1)),
             )
             models_to_try = ["gemini-3.5-flash", "gemini-3.1-flash-lite"]
             try:
