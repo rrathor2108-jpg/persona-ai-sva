@@ -1,7 +1,7 @@
 streamlit
-google-genai
+google-genai>=1.0.0
 groq
-pillow
 pydantic
+pillow
 numpy
-qrcode[pil]
+qrcode
