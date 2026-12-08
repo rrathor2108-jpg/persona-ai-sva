@@ -2,14 +2,13 @@ import random
 import streamlit as st
 
 def render_raw_chatbot_tab(tts_enabled, instant_chat, groq_key, speak_fn):
-    st.subheader("Raw AI Assistant (Pre-Scan Mode)")
-    st.info("Tip: Scan your face & voice in **Tab 1: AI Persona Scanner** first to unlock your personalized **Digital Twin**! Or chat with the raw, uncalibrated AI right here first.")
+    st.subheader("Persona AI — Chat Assistant")
 
     if "raw_chat_messages" not in st.session_state:
         st.session_state["raw_chat_messages"] = [
             {
                 "role": "assistant",
-                "content": "Hi! I am the raw, pre-scan AI at **Shri Vaishnav Academy, Indore**—I haven't seen your face or heard your voice yet, so ask me anything or head to **Tab 1** to scan your Persona!"
+                "content": "Hi! I am **Persona AI** at **Shri Vaishnav Academy, Indore**. Ask me anything—study tips, coding, career ideas, or a fun roast!"
             }
         ]
 
@@ -23,29 +22,28 @@ def render_raw_chatbot_tab(tts_enabled, instant_chat, groq_key, speak_fn):
 
     c1, c2, c3 = st.columns(3)
     quick_q = (
-        "Explain in 2 sentences why scanning my face and voice makes you smarter than a regular chatbot!"
-        if c1.button("Why scan my persona?", use_container_width=True)
+        "Give me a clever, lighthearted 2-sentence roast about procrastinating before exams!"
+        if c1.button("Roast me", use_container_width=True)
         else (
-            "Give me a fun 2027 student productivity challenge in 2 sentences!"
-            if c2.button("2027 Student Challenge", use_container_width=True)
+            "Give me one sharp, practical productivity tip for 2027 in 2 sentences!"
+            if c2.button("2027 Productivity Tip", use_container_width=True)
             else (
-                "What is Human-in-the-Loop AI in 2 simple sentences?"
-                if c3.button("What is Human-in-the-Loop?", use_container_width=True)
+                "Explain how multimodal AI works in 2 simple sentences!"
+                if c3.button("How does this AI work?", use_container_width=True)
                 else None
             )
         )
     )
 
-    user_q = st.chat_input("Chat with raw AI before scanning...") or quick_q
+    user_q = st.chat_input("Ask Persona AI anything...") or quick_q
     if not user_q:
         return
 
     st.session_state["raw_chat_messages"].append({"role": "user", "content": user_q})
     sys_prompt = (
-        "You are a friendly, witty raw AI assistant at Shubham Joshi's Persona AI exhibition stall at "
-        "Shri Vaishnav Academy, Indore. You have NOT scanned this visitor's face or voice yet, so remind them "
-        "playfully when relevant that scanning in Tab 1 unlocks their personalized Digital Twin. "
-        "Reply in 2 complete, punchy, finished sentences."
+        "You are Persona AI, a sharp, witty, helpful AI assistant created by Shubham Joshi at "
+        "Shri Vaishnav Academy, Indore. Answer the user's question directly and helpfully in "
+        "2 to 3 complete, punchy sentences. Do NOT mention scanning or cameras."
     )
 
     reply = ""
@@ -74,7 +72,7 @@ def render_raw_chatbot_tab(tts_enabled, instant_chat, groq_key, speak_fn):
                 pass
 
     if not reply:
-        reply = "Right now I am running in raw pre-scan mode without your camera or voice data—jump over to **Tab 1: AI Persona Scanner** whenever you are ready to unlock your full Digital Twin!"
+        reply = "I am ready to help! Ask me any question about studies, tech, or 2027 goals."
 
     st.session_state["raw_chat_messages"].append({"role": "assistant", "content": reply})
     st.rerun()
