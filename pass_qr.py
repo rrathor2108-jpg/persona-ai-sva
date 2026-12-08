@@ -1,9 +1,4 @@
-import base64
-import io
-import json
-import os
-import random
-import urllib.parse
+import base64, io, json, os, random, urllib.parse
 import qrcode
 import streamlit as st
 from PIL import Image, ImageDraw
@@ -127,21 +122,14 @@ def render_survey_tab(save_fn, gallery):
 
 def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     st.markdown("### Chat with Your AI Twin")
-    for msg in st.session_state.get("messages", []):
-        with st.chat_message(msg["role"]):
-            st.markdown(msg["content"])
+    with st.container(height=320):
+        for msg in st.session_state.get("messages", []):
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
     if tts_enabled and st.session_state.get("messages") and st.session_state["messages"][-1]["role"] == "assistant":
         speak_fn(st.session_state["messages"][-1]["content"])
-
     b1, b2, b3 = st.columns(3)
-    quick_q = None
-    if b1.button("Roast my scan", use_container_width=True):
-        quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and facial notes!"
-    if b2.button("Study tip", use_container_width=True):
-        quick_q = "Give me one sharp, practical study & focus tip tailored to my current stats."
-    if b3.button("2030 Future", use_container_width=True):
-        quick_q = "Predict my exciting 2030 future career & superpower based on my persona and icon twin!"
-
+    quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and facial notes!" if b1.button("Roast my scan", use_container_width=True) else ("Give me one sharp, practical study & focus tip tailored to my current stats." if b2.button("Study tip", use_container_width=True) else ("Predict my exciting 2030 future career & superpower based on my persona and icon twin!" if b3.button("2030 Future", use_container_width=True) else None))
     user_q = st.chat_input("Ask your AI Twin anything...") or quick_q
     if not user_q:
         return
