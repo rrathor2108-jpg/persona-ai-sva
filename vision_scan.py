@@ -123,7 +123,7 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     score_rule = "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)." if visitor_friendly else "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
     range_hint = "68-98" if visitor_friendly else "15-98"
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
-    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!" if voice_only else "0. STRICT HUMAN FACE CHECK FIRST: Look closely at the image. If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false and describe what is actually shown in facial_notes."
+    mode_rule = "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!" if voice_only else "0. STRICT HUMAN FACE CHECK FIRST: If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false and describe what is shown in facial_notes."
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
@@ -136,48 +136,36 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
 
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
     random.shuffle(g_keys)
+    contents_payload = [detailed_prompt] if (voice_only or small_img is None) else [small_img, detailed_prompt]
     for g_k in g_keys:
-        if time.time() - start_t > 18.0:
+        if time.time() - start_t > 20.0:
             break
         try:
-            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=12000, retry_options=types.HttpRetryOptions(attempts=1)))
-            g_models = [m.name.replace("models/", "") for m in client.models.list() if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking"])]
-            g_models.sort(key=lambda x: (1 if "preview" in x else 0, 1 if "lite" in x else 0))
-            contents_payload = [detailed_prompt] if (voice_only or small_img is None) else [small_img, detailed_prompt]
-            for m_name in g_models[:2]:
+            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=6500, retry_options=types.HttpRetryOptions(attempts=1)))
+            for m_name in ["gemini-2.5-flash", "gemini-2.0-flash"]:
                 try:
                     res = client.models.generate_content(model=m_name, contents=contents_payload, config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=VisitorProfile, temperature=0.9))
                     return VisitorProfile.model_validate_json(res.text)
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:45]}"
+                    if "429" in str(e) or "quota" in str(e).lower() or "key" in str(e).lower():
+                        break
         except Exception as e:
             err_msg = f"GemKey: {str(e)[:45]}"
 
     q_keys = [k.strip() for k in groq_key.split(",") if k.strip()]
     random.shuffle(q_keys)
     for q_k in q_keys:
-        remaining = 28.5 - (time.time() - start_t)
-        if remaining <= 2.0:
+        remaining = 29.0 - (time.time() - start_t)
+        if remaining <= 2.5:
             break
         try:
             from groq import Groq
             g = Groq(api_key=q_k, timeout=remaining, max_retries=0)
-            all_ids = [m.id for m in g.models.list().data if not any(bad in m.id.lower() for bad in ["whisper", "guard", "tts", "safeguard", "orpheus"])]
             if not voice_only and small_img is not None:
-                vis_models = [m for m in all_ids if any(v in m.lower() for v in ["vision", "llama-4", "scout", "maverick"])]
-                if not vis_models:
-                    continue
                 buf = io.BytesIO()
                 small_img.convert("RGB").save(buf, format="JPEG", quality=85)
                 b64_img = base64.b64encode(buf.getvalue()).decode("utf-8")
                 msg_content = [{"type": "text", "text": detailed_prompt}, {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_img}"}}]
-                gr = g.chat.completions.create(model=vis_models[0], messages=[{"role": "user", "content": msg_content}], response_format={"type": "json_object"}, temperature=0.9)
+                gr = g.chat.completions.create(model="meta-llama/llama-4-scout-17b-16e-instruct", messages=[{"role": "user", "content": msg_content}], response_format={"type": "json_object"}, temperature=0.9)
             else:
-                all_ids.sort(key=lambda x: 0 if "70b" in x or "120b" in x or "32b" in x else 1)
-                chosen_groq = next(iter(all_ids), "openai/gpt-oss-120b")
-                gr = g.chat.completions.create(model=chosen_groq, messages=[{"role": "user", "content": detailed_prompt}], response_format={"type": "json_object"}, temperature=0.9)
-            return VisitorProfile(**json.loads(next(iter(gr.choices)).message.content))
-        except Exception as e:
-            err_msg += f" | Groq: {str(e)[:55]}"
-
-    return VisitorProfile(human_detected=False, facial_notes="Please align your face in good lighting and snap again")
