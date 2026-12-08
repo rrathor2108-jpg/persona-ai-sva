@@ -100,7 +100,7 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     st.markdown("### Chat with Your AI Twin")
     sv = st.session_state.get("survey_data", {})
     if sv:
-        st.caption(f"Calibrated Twin Active: **{sv.get('role')}** • Mood: **{sv.get('real_mood')}** • Style: **{sv.get('chat_style', 'Witty & Encouraging')}**")
+        st.caption(f"Calibrated Twin: **{sv.get('role')}** • Goal: **{sv.get('year_goal', 'Best Year 2027')}** • Style: **{sv.get('chat_style', 'Witty & Encouraging')}**")
     with st.container(height=320):
         for msg in st.session_state.get("messages", []):
             with st.chat_message(msg["role"]):
@@ -108,12 +108,12 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
     if tts_enabled and st.session_state.get("messages") and st.session_state["messages"][-1]["role"] == "assistant":
         speak_fn(st.session_state["messages"][-1]["content"])
     b1, b2, b3 = st.columns(3)
-    quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and survey!" if b1.button("Roast my scan", use_container_width=True) else ("Give me one sharp, practical health & study AI tip tailored to my stats." if b2.button("AI Health & Study Tip", use_container_width=True) else ("Predict my exciting 2030 future career & superpower based on my persona and icon twin!" if b3.button("2030 Future", use_container_width=True) else None))
+    quick_q = "Give me a playful, clever 2-sentence roast based on my scan stats and survey!" if b1.button("Roast my scan", use_container_width=True) else ("Give me one sharp, practical health & study AI tip tailored to my stats and 2027 goal." if b2.button("AI Health & Study Tip", use_container_width=True) else ("Give me an actionable 2027 blueprint to crush my biggest goal based on my persona and icon twin!" if b3.button("2027 Best Year Plan", use_container_width=True) else None))
     user_q = st.chat_input("Ask your AI Twin anything...") or quick_q
     if not user_q:
         return
     st.session_state["messages"].append({"role": "user", "content": user_q})
-    cal_ctx = f" GroundTruthSurvey: Role={sv.get('role')}, Mood={sv.get('real_mood')}, Sleep={sv.get('sleep_hours')}, Study={sv.get('study_hours')}, Stress={sv.get('stress_level')}, Tone={sv.get('chat_style')}, Note={sv.get('correction')}." if sv else ""
+    cal_ctx = f" GroundTruthSurvey: Role={sv.get('role')}, Mood={sv.get('real_mood')}, GoalFor2027={sv.get('year_goal')}, Sleep={sv.get('sleep_hours')}, Study={sv.get('study_hours')}, Stress={sv.get('stress_level')}, Tone={sv.get('chat_style')}, Note={sv.get('correction')}." if sv else ""
     sys_prompt = f"You are the visitor's AI Digital Twin at Shri Vaishnav Academy, Indore. Stats: Persona={p.initial_vibe}, Age={p.age_range}, Study={p.study_stat}%, Discipline={p.discipline_stat}%, Vitality={p.health_score}%, Notes={p.facial_notes}, IconTwin={getattr(p, 'icon_twin', 'Sundar Pichai')}.{cal_ctx} Reply in 2 complete, punchy, finished sentences matching the requested tone. Never cut off mid-sentence."
     reply = ""
     if not instant_chat and groq_key.strip():
@@ -132,6 +132,6 @@ def render_chat_hud(p, tts_enabled, instant_chat, groq_key, api_key, speak_fn):
             except Exception:
                 pass
     if not reply:
-        reply = f"With {p.study_stat}% study focus and {p.discipline_stat}% discipline, you are channeling serious {getattr(p, 'icon_twin', 'visionary').split('—')[0].strip()} energy—keep that momentum rolling at Shri Vaishnav Academy!"
+        reply = f"With {p.study_stat}% study focus and {p.discipline_stat}% discipline, you are channeling serious {getattr(p, 'icon_twin', 'visionary').split('—')[0].strip()} energy—make 2027 your best year yet at Shri Vaishnav Academy!"
     st.session_state["messages"].append({"role": "assistant", "content": reply})
     st.rerun()
