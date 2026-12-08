@@ -81,19 +81,19 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
     g_keys = [k.strip() for k in gemini_key.split(",") if k.strip()]
     random.shuffle(g_keys)
     for g_k in g_keys:
-        if time.time() - start_t > 20.0:
+        if time.time() - start_t > 24.0:
             break
         try:
-            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=7000, retry_options=types.HttpRetryOptions(attempts=1)))
+            client = genai.Client(api_key=g_k, http_options=types.HttpOptions(timeout=6500, retry_options=types.HttpRetryOptions(attempts=1)))
             live_models = [
                 m.name.replace("models/", "")
                 for m in client.models.list()
                 if "flash" in m.name and not any(bad in m.name for bad in ["omni", "tts", "image", "audio", "thinking", "2.0"])
             ]
-            live_models.sort(key=lambda x: (1 if "preview" in x else 0, 1 if "lite" in x else 0))
+            live_models.sort(key=lambda x: (0 if "lite" in x else 1, 1 if "preview" in x else 0))
             if not live_models:
-                live_models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-            for m_name in live_models[:2]:
+                live_models = ["gemini-2.5-flash-lite", "gemini-2.5-flash"]
+            for m_name in live_models[:4]:
                 try:
                     res = client.models.generate_content(
                         model=m_name,
@@ -107,7 +107,7 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
                     return schema_cls.model_validate_json(res.text), ""
                 except Exception as e:
                     err_msg = f"Gem({m_name}): {str(e)[:50]}"
-                    if any(code in str(e).lower() for code in ["429", "quota", "api_key", "invalid", "permission"]):
+                    if any(code in str(e).lower() for code in ["api_key", "invalid", "permission"]):
                         break
         except Exception as e:
             err_msg = f"GemKey: {str(e)[:50]}"
