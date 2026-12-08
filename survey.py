@@ -36,21 +36,23 @@ def render_survey_tab(save_fn, gallery):
             exact_age = st.number_input("3. Exact Age (Years):", min_value=5, max_value=95, value=16, step=1)
             gender = st.radio("4. Gender:", ["Male", "Female"], horizontal=True)
             real_mood = st.selectbox("5. Real Mood Right Now:", ["Energetic & Excited", "Calm & Focused", "Tired / Need Chai", "Curious / Exploring"])
-            chat_style = st.selectbox("6. Train AI Twin Chat Persona:", ["Witty & Encouraging", "Savage Roast Mode", "Strict Study Coach", "Calm Mentor"])
+            year_goal = st.selectbox("6. Biggest Goal for 2027:", ["Top Board / Exam Rank", "Build Coding / AI Projects", "Sports & Peak Fitness", "Public Speaking & Leadership", "Career Growth & Balance"])
         with c2:
-            sleep_hours = st.select_slider("7. Last Night's Sleep:", options=["< 5 hrs", "6 hrs", "7 hrs", "8+ hrs"], value="7 hrs")
-            study_hours = st.select_slider("8. Daily Study / Work Hours:", options=["< 2 hrs", "2-4 hrs", "4-6 hrs", "6+ hrs"], value="2-4 hrs")
-            stress_level = st.select_slider("9. Current Stress / Energy:", options=["Low Stress", "Balanced", "High Focus", "Exam Rush"], value="Balanced")
-            visual_cues = st.multiselect("10. Visible Cues:", ["Glasses", "School Uniform", "Big Smile", "Serious Face", "Bright Lighting"])
-            correction = st.text_input("11. Custom Training Note for Scanner & Chatbot:", placeholder="e.g., Preparing for JEE / Teacher of Class 10")
+            chat_style = st.selectbox("7. Train AI Twin Chat Persona:", ["Witty & Encouraging", "Savage Roast Mode", "Strict Study Coach", "Calm Mentor"])
+            sleep_hours = st.select_slider("8. Last Night's Sleep:", options=["< 5 hrs", "6 hrs", "7 hrs", "8+ hrs"], value="7 hrs")
+            study_hours = st.select_slider("9. Daily Study / Work Hours:", options=["< 2 hrs", "2-4 hrs", "4-6 hrs", "6+ hrs"], value="2-4 hrs")
+            stress_level = st.select_slider("10. Current Stress / Energy:", options=["Low Stress", "Balanced", "High Focus", "Exam Rush"], value="Balanced")
+            visual_cues = st.multiselect("11. Visible Cues:", ["Glasses", "School Uniform", "Big Smile", "Serious Face", "Bright Lighting"])
+            correction = st.text_input("12. Custom Goal / Training Note:", placeholder="e.g., Crack JEE / Win State Championship / Best Year 2027")
 
         if st.form_submit_button("Submit & Train Vision + Chatbot AI", type="primary", use_container_width=True):
-            full_note = f"Exact age {exact_age}y, Study={study_hours}, State={stress_level}, ChatTone={chat_style}. {correction}".strip()
+            full_note = f"Age {exact_age}y, 2027Goal={year_goal}, Study={study_hours}, State={stress_level}, Tone={chat_style}. {correction}".strip()
             survey_dict = {
                 "accuracy": accuracy,
                 "role": f"{role} ({exact_age}y)",
                 "gender": gender,
                 "real_mood": real_mood,
+                "year_goal": year_goal,
                 "sleep_hours": sleep_hours,
                 "study_hours": study_hours,
                 "stress_level": stress_level,
@@ -71,4 +73,4 @@ def render_survey_tab(save_fn, gallery):
             )
             if "Spot-On" in accuracy:
                 lock_spot_on_profile(st.session_state.get("visitor_photo"), p, st.session_state["visitor_id"])
-            st.success(f"Vision + Chatbot calibrated! Total lessons saved: {len(get_calibration_lessons())} ({sync_status}). Switch to Tab 1 to chat with your trained AI Twin!")
+            st.success(f"Vision + Chatbot calibrated for your 2027 goal! Total lessons saved: {len(get_calibration_lessons())} ({sync_status}). Switch to Tab 1 to chat with your trained AI Twin!")
