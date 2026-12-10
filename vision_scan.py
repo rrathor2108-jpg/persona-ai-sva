@@ -18,11 +18,11 @@ CELEB_POOL = [
 
 class VisitorProfile(BaseModel):
     human_detected: bool = False
-    age_range: str = "16-18"
+    age_range: str = "18-22"
     gender: str = "Visitor"
-    study_stat: int = 84
-    discipline_stat: int = 81
-    health_score: int = 86
+    study_stat: int = 72
+    discipline_stat: int = 68
+    health_score: int = 74
     health_tip: str = "Your focused posture is strong—try a 20-second distant gaze break every 20 minutes to keep your eyes sharp!"
     facial_notes: str = "No human face detected"
     initial_vibe: str = "Focused Thinker"
@@ -60,29 +60,26 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     telemetry = extract_photo_telemetry(small_img)
     lessons = get_calibration_lessons()
     learned_context = f"\nPRE-TRAINED CALIBRATION ({len(lessons)} examples): {' | '.join(lessons[:8])}\n" if lessons else ""
-    score_rule = (
-        "Keep all three numbers encouraging between 68 and 98, varying them realistically (tired -> 68-75, calm -> 77-85, bright/sharp -> 88-97)."
-        if visitor_friendly else
-        "Unfiltered roast scale 15-98: sleepy/slouched -> 15-38, energetic/smiling -> 80-96."
-    )
-    range_hint = "68-98" if visitor_friendly else "15-98"
+    if visitor_friendly:
+        score_rule = "VISITOR-FRIENDLY MODE ON: Score realistically between 68 and 96 (tired/serious -> 68-74, calm/neutral -> 76-84, bright/smiling/energetic -> 86-96). Do NOT make all three numbers identical."
+        range_hint = "68-96"
+    else:
+        score_rule = "STRICT UNFILTERED MODE (VISITOR-FRIENDLY OFF): Do NOT inflate scores into the 80s! Score strictly based on visible cues: tired/slouched/dim/monotone voice -> 22-45; normal/neutral/serious face -> 48-67; alert/upright/smiling/energetic -> 70-89. Make each of the three numbers distinct."
+        range_hint = "22-89"
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
     mode_rule = (
         "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!"
         if voice_only else
-        "0. STRICT HUMAN FACE & PRIMARY SUBJECT CHECK: Look closely at the image. If a real human face is NOT clearly visible (black sheet, blank wall, object, hand only, or empty chair), you MUST set human_detected=false. If multiple people or partial background bodies appear, IGNORE everyone in the background and analyze ONLY the primary person closest to the center foreground."
+        "0. STRICT HUMAN FACE & PRIMARY SUBJECT CHECK: If a real human face is NOT clearly visible, set human_detected=false. If background people appear, analyze ONLY the primary person closest to the center foreground."
     )
 
     detailed_prompt = (
         f"{prompt}\n{learned_context}{mode_rule}\n"
-        f"1. BALANCED AGE ESTIMATION (DO NOT OVER-AGE TEENS): Look for clear visual cues:\n"
-        f"   - School uniform, school tie/collar, ID lanyard, or youthful facial proportions -> 11-14 or 15-18.\n"
-        f"   - College/young adult casual wear with smooth skin -> 19-24.\n"
-        f"   - Adult formal attire, saree, kurti, blazer, beard maturity, or visible facial lines -> 28-35, 36-45, or 46-55.\n"
+        f"1. TRUE OBJECTIVE AGE ESTIMATION: Do NOT default to 11-14! Carefully judge the primary subject's actual biological age from facial bone structure, jawline maturity, skin texture, facial hair, and clothing (e.g., 10-13 child, 14-17 high-schooler, 18-23 young adult, 25-34 adult, 35-48 mature adult, 50+ senior). Output an accurate 3-to-4-year range.\n"
         f"2. Telemetry: {telemetry}. {score_rule}\n"
-        f"3. HYPER-SPECIFIC INSIGHT RULE: Write 1 crisp, practical micro-habit directly tied to what you observed in facial_notes and vocal energy (e.g., if wearing glasses -> 20-20-20 eye relaxation; if serious/intense -> 3 deep box-breaths; if high energy -> 25-min deep-work sprint; if tired eyes -> sunlight + posture reset). NEVER give generic diet advice like 'eat leafy greens', 'sleep', or 'stay hydrated'.\n"
-        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh match fitting their gender and energy from diverse icons such as: {sample_celebs}.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<4-yr range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<specific 1-sentence cue-based insight>","facial_notes":"<visual observation of center subject only>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
+        f"3. HYPER-SPECIFIC AI TIP: Write 1 crisp micro-habit directly tied to what you observed in facial_notes and vocal energy (e.g., glasses -> 20-20-20 eye break; serious/tense -> 3 box-breaths; high energy -> 25-min deep-work sprint; tired eyes -> posture + sunlight reset). NEVER give generic diet advice like 'eat leafy greens', 'sleep', or 'stay hydrated'.\n"
+        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh match fitting their gender, age vibe, and energy from diverse icons such as: {sample_celebs}.\n"
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate age range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<specific 1-sentence cue-based AI tip>","facial_notes":"<visual observation of center subject only>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     profile, err_msg = query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, VisitorProfile, voice_only=voice_only)
