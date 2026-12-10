@@ -1,6 +1,9 @@
 import base64
 import io
+import json
 import os
+import pickle
+import tempfile
 import wave
 import numpy as np
 import streamlit as st
@@ -10,13 +13,42 @@ from booth_cache import get_confirmed_cache
 from pass_qr import render_research_scoreboard, render_chat_hud
 from survey import render_survey_tab as _survey_ui
 
+GALLERY_FILE = os.path.join(tempfile.gettempdir(), "sva_scan_gallery.pkl")
+FEEDBACK_FILE = os.path.join(tempfile.gettempdir(), "sva_visitor_feedback.json")
+
 @st.cache_resource
 def get_scan_gallery():
+    if os.path.exists(GALLERY_FILE):
+        try:
+            with open(GALLERY_FILE, "rb") as f:
+                return pickle.load(f)
+        except Exception:
+            pass
     return []
+
+def _persist_gallery(gallery):
+    try:
+        with open(GALLERY_FILE, "wb") as f:
+            pickle.dump(gallery, f)
+    except Exception:
+        pass
 
 @st.cache_resource
 def get_feedback_list():
+    if os.path.exists(FEEDBACK_FILE):
+        try:
+            with open(FEEDBACK_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
     return []
+
+def _persist_feedback(feedbacks):
+    try:
+        with open(FEEDBACK_FILE, "w", encoding="utf-8") as f:
+            json.dump(feedbacks, f)
+    except Exception:
+        pass
 
 def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated", voice_tag="VISUAL SCAN", sleep_hrs=None):
     gallery = get_scan_gallery()
@@ -33,10 +65,12 @@ def save_scan_to_gallery(p, vid, photo_img, accuracy="Unrated", voice_tag="VISUA
             if sleep_hrs is None:
                 entry["sleep"] = item.get("sleep")
             gallery[i] = entry
+            _persist_gallery(gallery)
             return
     gallery.insert(0, entry)
-    if len(gallery) > 40:
+    if len(gallery) > 500:
         gallery.pop()
+    _persist_gallery(gallery)
 
 def render_survey_tab():
     _survey_ui(save_scan_to_gallery, get_scan_gallery())
@@ -80,7 +114,7 @@ def render_gallery_tab(is_admin=False):
             st.divider()
     col_wall, col_fb = st.columns([1.4, 1], gap="large")
     with col_wall:
-        st.subheader("Recent Visitor Scans (Click to View Full Card)")
+        st.subheader(f"All Visitor Scans ({len(gallery)} Total)")
         if not gallery:
             st.info("No scans yet! Run a scan in the first tab to see it here.")
         else:
@@ -99,6 +133,7 @@ def render_gallery_tab(is_admin=False):
                                 st.rerun()
                             if b2.button("🗑️", key=f"del_{item['id']}_{idx}", use_container_width=True):
                                 gallery.pop(idx)
+                                _persist_gallery(gallery)
                                 get_confirmed_cache()[:] = [c for c in get_confirmed_cache() if c.get("vid") != item["id"]]
                                 st.rerun()
                         elif st.button("View Profile Card", key=f"view_{item['id']}_{idx}", use_container_width=True):
@@ -113,6 +148,7 @@ def render_gallery_tab(is_admin=False):
                 comment = st.text_input("Quick Review", placeholder="Loved the roast & voice!")
                 if st.form_submit_button("Submit Feedback", type="primary", use_container_width=True):
                     feedbacks.insert(0, {"name": visitor_name.strip() or "Exhibition Guest", "stars": stars, "comment": comment.strip() or "Awesome project!"})
+                    _persist_feedback(feedbacks)
                     st.success("Thanks for rating Shubham's Persona AI!")
         for qr_fn in ["school_feedback_qr.png", "school_feedback_qr.jpg", "school_feedback_qr.jpeg"]:
             if os.path.exists(qr_fn):
@@ -121,7 +157,7 @@ def render_gallery_tab(is_admin=False):
                     st.image(qr_fn, width=180, caption="Scan for School Exhibition Feedback")
                 break
         if feedbacks:
-            st.markdown("**Recent Visitor Reviews:**")
+            st.markdown(f"**All Visitor Reviews ({len(feedbacks)}):**")
             for fb in feedbacks:
                 st.caption(f"{fb['stars']} **{fb['name']}**: {fb['comment']}")
 
