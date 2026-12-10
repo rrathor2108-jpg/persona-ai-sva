@@ -59,9 +59,12 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
 
     telemetry = extract_photo_telemetry(small_img)
     score_rule = (
-        "OBJECTIVE EVIDENCE-BASED SCORING (0-100): Judge strictly from visible facial alertness, upright posture, eye openness, and vocal clarity. "
-        "Sleepy/slouched/distracted -> 30-54; neutral/calm/average -> 55-74; genuinely alert/upright/focused/energetic -> 75-94. "
-        + ("Keep scores constructive (minimum 65) because Visitor-Friendly mode is ON." if visitor_friendly else "Do NOT inflate scores—give honest, unvarnished numbers.")
+        "DYNAMIC INDIVIDUAL SCORING (NO REPEATED DEFAULTS): Never output generic '74' or '78' for everyone! "
+        "Calculate each of the 3 metrics independently from real visual & audio evidence: "
+        "(a) study_stat: sharp eye focus, upright head, glasses/attentive gaze -> 78-95; relaxed/casual gaze -> 58-76; distracted/looking away -> 35-56. "
+        "(b) discipline_stat: neat posture, uniform/formal attire, composed expression -> 76-94; casual/relaxed posture -> 55-75; slouched -> 32-54. "
+        "(c) health_score: bright skin tone, energetic voice (RMS/pitch), alert eyes -> 79-96; calm/neutral -> 60-77; tired/dim/yawning -> 34-58. "
+        + ("Floor at 66 only if Visitor-Friendly is ON." if visitor_friendly else "Use the full 32-96 range honestly.")
     )
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
     mode_rule = (
@@ -72,12 +75,12 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
 
     detailed_prompt = (
         f"Biometric & Behavioral Camera Analysis. {prompt}\n{mode_rule}\n"
-        f"1. CRITICAL BIOLOGICAL AGE CHECK (ADULTS vs. KIDS): Many visitors are ADULT PARENTS & TEACHERS (ages 28 to 58) wearing casual shirts, kurtis, sarees, blazers, or spectacles, while others are school students (ages 11 to 17) wearing a school uniform. "
-        f"Look closely at adult facial bone structure, under-eye lines, nasolabial folds, forehead maturity, mustache/beard, and adult clothing! NEVER guess 11-14 for an adult parent or teacher. Output an accurate 4-year range (e.g., 12-15, 16-18, 28-32, 35-40, 42-48, 50-56).\n"
+        f"1. CRITICAL BIOLOGICAL AGE CHECK (ADULTS vs. KIDS): Many visitors are ADULT PARENTS, TRUSTEES & TEACHERS (ages 28 to 65) wearing formal shirts, kurtis, sarees, blazers, or spectacles, while others are school students (ages 11 to 17) wearing a school uniform. "
+        f"Look closely at adult facial bone structure, under-eye lines, nasolabial folds, forehead maturity, mustache/beard, and adult clothing! NEVER guess 11-14 for an adult. Output an accurate 4-year range (e.g., 12-15, 16-18, 28-32, 35-40, 42-48, 50-56, 58-64).\n"
         f"2. Telemetry: {telemetry}. {score_rule}\n"
         f"3. SPECIFIC OBSERVATION-DRIVEN AI TIP: Write 1 concise, practical micro-habit directly based on what you actually see in facial_notes and vocal energy. Never give generic diet advice.\n"
         f"4. CELEBRITY / ICON TWIN MATCH: Pick the best match fitting their gender, age group, and demeanor from icons such as: {sample_celebs}.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate 4-yr range>","gender":"<Male/Female>","study_stat":<int 25-95>,"discipline_stat":<int 25-95>,"health_score":<int 25-95>,"health_tip":"<specific 1-sentence cue-based AI tip>","facial_notes":"<accurate visual observation of center subject>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate 4-yr range>","gender":"<Male/Female>","study_stat":<int 32-96>,"discipline_stat":<int 32-96>,"health_score":<int 32-96>,"health_tip":"<specific 1-sentence cue-based AI tip>","facial_notes":"<accurate visual observation of center subject>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     profile, err_msg = query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, VisitorProfile, voice_only=voice_only)
