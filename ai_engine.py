@@ -113,7 +113,7 @@ def query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, schem
                     res = client.models.generate_content(
                         model=m_name,
                         contents=[user_content],
-                        config=types.GenerateContentConfig(temperature=0.85),
+                        config=types.GenerateContentConfig(temperature=0.2),
                     )
                     return _parse_json_safe(res.text, schema_cls), ""
                 except Exception as e:
