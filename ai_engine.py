@@ -53,7 +53,7 @@ def record_ai_training_feedback(p, telemetry, survey_dict):
     lessons = get_calibration_lessons()
     lesson = f"Visual({telemetry}) -> AI guessed '{p.initial_vibe}' ({p.gender}, {p.age_range}, Vitality {p.health_score}%). Verdict: '{survey_dict.get('accuracy','')}' | Real: {survey_dict.get('gender','')}, {survey_dict.get('role','')}, Mood={survey_dict.get('real_mood','')}, Cues={survey_dict.get('visual_cues','')}, Sleep={survey_dict.get('sleep_hours','')}, Note={survey_dict.get('correction','')}."
     lessons.insert(0, lesson)
-    del lessons[30:]
+    del lessons[500:]
     try:
         with open(CAL_FILE, "w", encoding="utf-8") as f:
             json.dump(lessons, f)
