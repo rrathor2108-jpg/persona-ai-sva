@@ -18,7 +18,7 @@ CELEB_POOL = [
 
 class VisitorProfile(BaseModel):
     human_detected: bool = False
-    age_range: str = "18-22"
+    age_range: str = "28-34"
     gender: str = "Visitor"
     study_stat: int = 72
     discipline_stat: int = 68
@@ -58,14 +58,11 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
             return VisitorProfile(human_detected=False, facial_notes=reason)
 
     telemetry = extract_photo_telemetry(small_img)
-    lessons = get_calibration_lessons()
-    learned_context = f"\nPRE-TRAINED CALIBRATION ({len(lessons)} examples): {' | '.join(lessons[:8])}\n" if lessons else ""
-    if visitor_friendly:
-        score_rule = "VISITOR-FRIENDLY MODE ON: Score realistically between 68 and 96 (tired/serious -> 68-74, calm/neutral -> 76-84, bright/smiling/energetic -> 86-96). Do NOT make all three numbers identical."
-        range_hint = "68-96"
-    else:
-        score_rule = "STRICT UNFILTERED MODE (VISITOR-FRIENDLY OFF): Do NOT inflate scores into the 80s! Score strictly based on visible cues: tired/slouched/dim/monotone voice -> 22-45; normal/neutral/serious face -> 48-67; alert/upright/smiling/energetic -> 70-89. Make each of the three numbers distinct."
-        range_hint = "22-89"
+    score_rule = (
+        "OBJECTIVE EVIDENCE-BASED SCORING (0-100): Judge strictly from visible facial alertness, upright posture, eye openness, and vocal clarity. "
+        "Sleepy/slouched/distracted -> 30-54; neutral/calm/average -> 55-74; genuinely alert/upright/focused/energetic -> 75-94. "
+        + ("Keep scores constructive (minimum 65) because Visitor-Friendly mode is ON." if visitor_friendly else "Do NOT inflate scores—give honest, unvarnished numbers.")
+    )
     sample_celebs = ", ".join(random.sample(CELEB_POOL, 14))
     mode_rule = (
         "0. VOICE-ONLY BLIND GUESS MODE: No image provided. Set human_detected=true and infer persona, age_range, stats, and icon_twin purely from vocal pitch & energy!"
@@ -74,12 +71,13 @@ def run_vision_scan(gemini_key, small_img, prompt, groq_key, visitor_friendly=Tr
     )
 
     detailed_prompt = (
-        f"{prompt}\n{learned_context}{mode_rule}\n"
-        f"1. TRUE OBJECTIVE AGE ESTIMATION: Do NOT default to 11-14! Carefully judge the primary subject's actual biological age from facial bone structure, jawline maturity, skin texture, facial hair, and clothing (e.g., 10-13 child, 14-17 high-schooler, 18-23 young adult, 25-34 adult, 35-48 mature adult, 50+ senior). Output an accurate 3-to-4-year range.\n"
+        f"Biometric & Behavioral Camera Analysis. {prompt}\n{mode_rule}\n"
+        f"1. CRITICAL BIOLOGICAL AGE CHECK (ADULTS vs. KIDS): Many visitors are ADULT PARENTS & TEACHERS (ages 28 to 58) wearing casual shirts, kurtis, sarees, blazers, or spectacles, while others are school students (ages 11 to 17) wearing a school uniform. "
+        f"Look closely at adult facial bone structure, under-eye lines, nasolabial folds, forehead maturity, mustache/beard, and adult clothing! NEVER guess 11-14 for an adult parent or teacher. Output an accurate 4-year range (e.g., 12-15, 16-18, 28-32, 35-40, 42-48, 50-56).\n"
         f"2. Telemetry: {telemetry}. {score_rule}\n"
-        f"3. HYPER-SPECIFIC AI TIP: Write 1 crisp micro-habit directly tied to what you observed in facial_notes and vocal energy (e.g., glasses -> 20-20-20 eye break; serious/tense -> 3 box-breaths; high energy -> 25-min deep-work sprint; tired eyes -> posture + sunlight reset). NEVER give generic diet advice like 'eat leafy greens', 'sleep', or 'stay hydrated'.\n"
-        f"4. CELEBRITY / ICON TWIN MATCH: Pick a fresh match fitting their gender, age vibe, and energy from diverse icons such as: {sample_celebs}.\n"
-        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate age range>","gender":"<Male/Female>","study_stat":<int {range_hint}>,"discipline_stat":<int {range_hint}>,"health_score":<int {range_hint}>,"health_tip":"<specific 1-sentence cue-based AI tip>","facial_notes":"<visual observation of center subject only>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
+        f"3. SPECIFIC OBSERVATION-DRIVEN AI TIP: Write 1 concise, practical micro-habit directly based on what you actually see in facial_notes and vocal energy. Never give generic diet advice.\n"
+        f"4. CELEBRITY / ICON TWIN MATCH: Pick the best match fitting their gender, age group, and demeanor from icons such as: {sample_celebs}.\n"
+        f'Return ONLY valid JSON: {{"human_detected":<true/false>,"age_range":"<accurate 4-yr range>","gender":"<Male/Female>","study_stat":<int 25-95>,"discipline_stat":<int 25-95>,"health_score":<int 25-95>,"health_tip":"<specific 1-sentence cue-based AI tip>","facial_notes":"<accurate visual observation of center subject>","initial_vibe":"<2-word persona>","icon_twin":"<Celebrity/Icon Name — 2-Word Trait>"}}'
     )
 
     profile, err_msg = query_vision_or_text(gemini_key, groq_key, detailed_prompt, small_img, VisitorProfile, voice_only=voice_only)
